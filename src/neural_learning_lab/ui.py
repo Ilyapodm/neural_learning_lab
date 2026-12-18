@@ -8,8 +8,25 @@ import torch
 from pydantic import ValidationError
 
 from . import experiments, plots, storage
-from .comparison import DATASETS, MODELS, STATES, grouped_differences, summary_rows
-from .config import CNN, MLP, FashionMNIST, RunConfig, TwoMoons, config_errors
+from .comparison import (
+    ACTIVATIONS,
+    DATASETS,
+    MODELS,
+    OPTIMIZERS,
+    STATES,
+    grouped_differences,
+    summary_rows,
+)
+from .config import (
+    CNN,
+    DATASET_TYPES,
+    MLP,
+    Blobs,
+    Images,
+    RunConfig,
+    TwoCircles,
+    config_errors,
+)
 
 COLORS = ["#086B62", "#B95016", "#3859B0", "#944A95"]
 
@@ -20,45 +37,56 @@ def _load_settings(config):
     st.session_state["form_version"] = st.session_state.get("form_version", 0) + 1
 
 
+def _choice(label, options, current, **kwargs):
+    values = list(options.values())
+    selected = st.selectbox(label, values, index=list(options).index(current), **kwargs)
+    return list(options)[values.index(selected)]
+
+
 def _form() -> RunConfig | None:
     st.subheader("Новый эксперимент")
     version = st.session_state.get("form_version", 0)
     preset = st.session_state.get("preset", RunConfig())
-    fashion = (
-        st.selectbox(
-            "Набор данных",
-            list(DATASETS.values()),
-            index=int(isinstance(preset.dataset, FashionMNIST)),
-            key=f"dataset_{version}",
-        )
-        == "Fashion-MNIST"
+    name = _choice(
+        "Набор данных", DATASETS, preset.dataset.name, key=f"dataset_{version}"
     )
+    dataset = DATASET_TYPES[name]()
+    image_data = isinstance(dataset, Images)
+    if name != preset.dataset.name:
+        preset = RunConfig(
+            dataset=dataset,
+            epochs=2 if image_data else 20,
+            batch_size=128 if image_data else 64,
+        )
     cnn = (
-        fashion
-        and st.selectbox(
-            "Модель",
-            list(MODELS.values()),
-            index=int(isinstance(preset.model, CNN)),
-            key=f"model_{version}",
-        )
-        == "CNN"
+        image_data
+        and _choice("Модель", MODELS, preset.model.name, key=f"model_{version}_{name}")
+        == "cnn_v1"
     )
-    if fashion:
-        st.caption("10 классов · 28 × 28 · 50 000 обучающих примеров")
-    else:
-        st.caption("MLP · 2 класса")
-    if fashion != isinstance(preset.dataset, FashionMNIST):
-        preset = (
-            RunConfig(dataset=FashionMNIST(), epochs=2, batch_size=128)
-            if fashion
-            else RunConfig()
+    if image_data:
+        st.caption(
+            "10 классов · RGB 32 × 32 · 45 000 обучающих примеров"
+            if name == "cifar10"
+            else "10 классов · 28 × 28 · 50 000 обучающих примеров"
         )
+        with st.expander("Как подготовить данные"):
+            st.caption("Один раз выполните команду из корня проекта с доступом к сети.")
+            st.code(
+                f"uv run --locked python -m neural_learning_lab.data.images {name}",
+                language="bash",
+                wrap_lines=True,
+            )
+    else:
+        st.caption("MLP · 3–6 классов" if name == "blobs" else "MLP · 2 класса")
+    optimizer = _choice(
+        "Оптимизатор", OPTIMIZERS, preset.optimizer, key=f"optimizer_{version}_{name}"
+    )
     spec = preset.model if isinstance(preset.model, MLP) else MLP()
     devices = ["CPU", "CUDA"] if torch.cuda.is_available() else ["CPU"]
     if preset.device.upper() not in devices:
         st.warning("CUDA недоступна. Для нового запуска выбран CPU.")
     with st.form(
-        f"training_{version}_{fashion}_{cnn}", border=False, enter_to_submit=False
+        f"training_{version}_{name}_{cnn}", border=False, enter_to_submit=False
     ):
         left, right = st.columns(2)
         epochs = left.number_input("Эпохи", 1, 100, preset.epochs)
@@ -66,16 +94,19 @@ def _form() -> RunConfig | None:
         lr = st.number_input(
             "Скорость обучения", value=preset.learning_rate, step=0.001, format="%.6f"
         )
-        optimizer = st.selectbox(
-            "Оптимизатор", ["Adam", "SGD"], index=int(preset.optimizer == "sgd")
-        )
+        momentum = None
+        if optimizer == "sgd_momentum":
+            momentum = st.number_input(
+                "Коэффициент Momentum",
+                value=preset.momentum or 0.9,
+                step=0.05,
+                format="%.4f",
+            )
         with st.expander("Архитектура и регуляризация"):
             if not cnn:
                 depth = st.number_input("Скрытые слои", 1, 5, spec.depth)
                 width = st.number_input("Нейронов в слое", 8, 512, spec.width)
-                activation = st.selectbox(
-                    "Активация", ["ReLU", "Tanh"], index=int(spec.activation == "tanh")
-                )
+                activation = _choice("Активация", ACTIVATIONS, spec.activation)
             dropout = st.number_input(
                 "Dropout", 0.0, value=preset.dropout, step=0.05, format="%.6f"
             )
@@ -87,13 +118,22 @@ def _form() -> RunConfig | None:
                 format="%.6f",
             )
         with st.expander("Данные и устройство"):
-            if not fashion:
+            options = {}
+            if not image_data:
                 samples = st.number_input(
                     "Количество точек", 100, 10000, preset.dataset.samples
                 )
                 noise = st.number_input(
                     "Шум", 0.0, value=preset.dataset.noise, step=0.05
                 )
+                if isinstance(dataset, Blobs):
+                    options["centers"] = st.number_input(
+                        "Количество классов", 3, 6, preset.dataset.centers
+                    )
+                if isinstance(dataset, TwoCircles):
+                    options["factor"] = st.number_input(
+                        "Отношение радиусов", value=preset.dataset.factor, step=0.05
+                    )
                 scale = st.checkbox(
                     "Стандартизация по train",
                     value=preset.dataset.preprocessing == "standardize",
@@ -109,20 +149,20 @@ def _form() -> RunConfig | None:
         ):
             return None
     return RunConfig(
-        dataset=FashionMNIST()
-        if fashion
-        else TwoMoons(
+        dataset=dataset
+        if image_data
+        else DATASET_TYPES[name](
+            **options,
             samples=samples,
             noise=noise,
             preprocessing="standardize" if scale else "none",
         ),
-        model=CNN()
-        if cnn
-        else MLP(depth=depth, width=width, activation=activation.lower()),
+        model=CNN() if cnn else MLP(depth=depth, width=width, activation=activation),
         epochs=epochs,
         batch_size=batch,
         learning_rate=lr,
-        optimizer=optimizer.lower(),
+        optimizer=optimizer,
+        momentum=momentum,
         dropout=dropout,
         weight_decay=decay,
         seed=seed,
@@ -243,12 +283,14 @@ def _train(root, config):
 
 def _predictions(root, saved):
     model = storage.load_model(root, saved.run_id)
-    if isinstance(saved.config.dataset, FashionMNIST):
-        from .data.fashion import examples
+    if isinstance(saved.config.dataset, Images):
+        from .data.images import examples
 
         st.markdown("**Предсказания на валидации**")
         try:
-            images, labels = examples(saved.data["indices"]["validation"])
+            images, labels = examples(
+                saved.config.dataset.name, saved.data["indices"]["validation"]
+            )
         except ValueError as exc:
             st.warning(str(exc))
             return
@@ -259,7 +301,10 @@ def _predictions(root, saved):
             for col, i in zip(
                 st.columns(4), range(start, min(start + 4, len(images))), strict=False
             ):
-                col.image(images[i, 0].numpy(), width="stretch", clamp=True)
+                image = (
+                    images[i, 0] if images.shape[1] == 1 else images[i].permute(1, 2, 0)
+                )
+                col.image(image.numpy(), width="stretch", clamp=True)
                 actual, predicted = classes[labels[i]], classes[predictions[i]]
                 col.caption(f"Класс · {actual}")
                 col.markdown(
@@ -320,7 +365,7 @@ def _result(root, saved):
     st.markdown(f"**{DATASETS[config.dataset.name]} · {MODELS[config.model.name]}**")
     _manage(root, saved)
     st.caption(
-        f"{STATES[status['state']]} · {len(saved.epochs)} из {config.epochs} эпох · {config.optimizer.upper()} · шаг {config.learning_rate:g} · seed {config.seed}"
+        f"{STATES[status['state']]} · {len(saved.epochs)} из {config.epochs} эпох · {OPTIMIZERS[config.optimizer]} · шаг {config.learning_rate:g} · seed {config.seed}"
     )
     if status.get("error"):
         st.error(status["error"])
@@ -346,7 +391,7 @@ def _result(root, saved):
                 _predictions(root, saved)
     with st.expander("Конфигурация и окружение"):
         st.code(saved.run_id, language=None)
-        st.json(config.model_dump())
+        st.json(config.model_dump(exclude_none=True))
         st.json(saved.environment)
         if saved.data:
             st.json({k: v for k, v in saved.data.items() if k != "indices"})

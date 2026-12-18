@@ -67,10 +67,16 @@ def fit(
     if config.device == "cuda" and not torch.cuda.is_available():
         raise ValueError("CUDA недоступна, выберите CPU.")
     model.to(config.device)
-    optimizer_cls = torch.optim.Adam if config.optimizer == "adam" else torch.optim.SGD
-    optimizer = optimizer_cls(
-        model.parameters(), lr=config.learning_rate, weight_decay=config.weight_decay
-    )
+    options = {"lr": config.learning_rate, "weight_decay": config.weight_decay}
+    if config.optimizer in ("sgd", "sgd_momentum"):
+        optimizer = torch.optim.SGD(
+            model.parameters(), momentum=config.momentum or 0.0, **options
+        )
+    else:
+        optimizer_cls = (
+            torch.optim.AdamW if config.optimizer == "adamw" else torch.optim.Adam
+        )
+        optimizer = optimizer_cls(model.parameters(), **options)
 
     def timestamp() -> float:
         if config.device == "cuda":

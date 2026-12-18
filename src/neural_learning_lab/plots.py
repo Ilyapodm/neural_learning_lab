@@ -1,5 +1,6 @@
 """Графики без зависимости от пользовательского интерфейса."""
 
+from matplotlib.colors import ListedColormap
 from matplotlib.figure import Figure
 from matplotlib.ticker import MaxNLocator
 
@@ -32,13 +33,10 @@ def decision_boundary(model, config, metadata: dict) -> Figure:
     """Граница в исходных координатах. Показываем только validation."""
     import numpy as np
     import torch
-    from sklearn.datasets import make_moons
 
-    x, y = make_moons(
-        n_samples=config.dataset.samples,
-        noise=config.dataset.noise,
-        random_state=config.seed,
-    )
+    from .data import generate
+
+    x, y = generate(config.dataset, config.seed)
     indices = metadata["indices"]["validation"]
     x, y = x[indices], y[indices]
     margin = np.ptp(x, axis=0) * 0.1
@@ -53,14 +51,27 @@ def decision_boundary(model, config, metadata: dict) -> Figure:
         scores = []
         for batch in torch.as_tensor(points, dtype=torch.float32).split(128):
             logits = model(batch)
-            scores.append(logits[:, 1] - logits[:, 0])
-        z = torch.cat(scores).numpy().reshape(xx.shape)
+            scores.append(logits.argmax(dim=1))
+    z = torch.cat(scores).numpy().reshape(xx.shape)
     fig = Figure(figsize=(6, 3.6), layout="constrained")
     ax = fig.subplots()
-    ax.contourf(xx, yy, z >= 0, levels=[-0.5, 0.5, 1.5], colors=["#d9e9ff", "#ffe7d4"])
-    if z.min() < 0 < z.max():
-        ax.contour(xx, yy, z, levels=[0], colors="#203849", linewidths=1.5)
-    for label, color in enumerate(["#215fb9", "#be5014"]):
+    colors = ["#215fb9", "#be5014", "#008361", "#823bb2", "#ac2b60", "#807113"][
+        : len(metadata["classes"])
+    ]
+    ax.pcolormesh(
+        xx,
+        yy,
+        z,
+        cmap=ListedColormap(colors),
+        vmin=0,
+        vmax=len(colors) - 1,
+        alpha=0.16,
+        shading="nearest",
+    )
+    for label, color in enumerate(colors):
+        mask = z == label
+        if mask.any() and not mask.all():
+            ax.contour(xx, yy, mask, levels=[0.5], colors="#203849", linewidths=1)
         points = x[y == label]
         ax.scatter(
             *points.T,

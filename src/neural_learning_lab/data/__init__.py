@@ -3,12 +3,12 @@
 from dataclasses import dataclass
 
 import torch
-from sklearn.datasets import make_moons
+from sklearn.datasets import make_blobs, make_circles, make_moons
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import StandardScaler
 from torch.utils.data import DataLoader, TensorDataset
 
-from ..config import RunConfig, TwoMoons
+from ..config import Blobs, RunConfig, Synthetic, TwoCircles
 
 
 @dataclass
@@ -21,15 +21,31 @@ class DataBundle:
     classes: list[str]
 
 
+def generate(dataset: Synthetic, seed: int):
+    if isinstance(dataset, TwoCircles):
+        return make_circles(
+            n_samples=dataset.samples,
+            noise=dataset.noise,
+            factor=dataset.factor,
+            random_state=seed,
+        )
+    if isinstance(dataset, Blobs):
+        return make_blobs(
+            n_samples=dataset.samples,
+            centers=dataset.centers,
+            cluster_std=dataset.noise,
+            random_state=seed,
+        )
+    return make_moons(n_samples=dataset.samples, noise=dataset.noise, random_state=seed)
+
+
 def prepare(config: RunConfig) -> DataBundle:
     dataset = config.dataset
-    if not isinstance(dataset, TwoMoons):
-        from . import fashion
+    if not isinstance(dataset, Synthetic):
+        from . import images
 
-        return fashion.prepare(config)
-    x, y = make_moons(
-        n_samples=dataset.samples, noise=dataset.noise, random_state=config.seed
-    )
+        return images.prepare(config)
+    x, y = generate(dataset, config.seed)
     train, rest = train_test_split(
         range(len(y)), train_size=3 * len(y) // 5, stratify=y, random_state=config.seed
     )
@@ -60,5 +76,5 @@ def prepare(config: RunConfig) -> DataBundle:
         test=loader(test),
         indices={"train": train, "validation": validation, "test": test},
         preprocessing=preprocessing,
-        classes=["0", "1"],
+        classes=[str(i) for i in range(dataset.classes)],
     )

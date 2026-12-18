@@ -7,15 +7,33 @@ STATES = {
     "interrupted": "Прерван",
     "damaged": "Повреждён",
 }
-DATASETS = {"two_moons": "Two Moons", "fashion_mnist": "Fashion-MNIST"}
+DATASETS = {
+    "two_moons": "Two Moons",
+    "two_circles": "Two Circles",
+    "blobs": "Blobs",
+    "fashion_mnist": "Fashion-MNIST",
+    "mnist": "MNIST",
+    "cifar10": "CIFAR-10",
+}
+OPTIMIZERS = {
+    "adam": "Adam",
+    "sgd": "SGD",
+    "adamw": "AdamW",
+    "sgd_momentum": "SGD с Momentum",
+}
+ACTIVATIONS = {
+    "relu": "ReLU",
+    "tanh": "Tanh",
+    "sigmoid": "Sigmoid",
+    "gelu": "GELU",
+    "leaky_relu": "LeakyReLU",
+}
 MODELS = {"mlp": "MLP", "cnn_v1": "CNN"}
 VALUES = {
     **DATASETS,
     **MODELS,
-    "sgd": "SGD",
-    "adam": "Adam",
-    "relu": "ReLU",
-    "tanh": "Tanh",
+    **OPTIMIZERS,
+    **ACTIVATIONS,
     "cpu": "CPU",
     "cuda": "CUDA",
     "standardize": "Стандартизация по train",
@@ -28,6 +46,8 @@ GROUPS = {
         "config.dataset.name": "Набор данных",
         "config.dataset.samples": "Количество точек",
         "config.dataset.noise": "Шум",
+        "config.dataset.centers": "Количество классов",
+        "config.dataset.factor": "Отношение радиусов",
         "config.dataset.preprocessing": "Предобработка",
     },
     "Архитектура модели": {
@@ -39,6 +59,7 @@ GROUPS = {
     },
     "Параметры обучения": {
         "config.optimizer": "Оптимизатор",
+        "config.momentum": "Коэффициент Momentum",
         "config.learning_rate": "Скорость обучения",
         "config.batch_size": "Размер пакета",
         "config.epochs": "Эпохи",
@@ -81,6 +102,7 @@ def grouped_differences(differences):
             missing = (
                 "Не применяется"
                 if field.startswith(("config.model.", "config.dataset."))
+                or field == "config.momentum"
                 else "Нет данных"
             )
             a, b = [missing if v is None else _label(v) for v in differences[field]]

@@ -6,7 +6,7 @@ from streamlit.testing.v1 import AppTest
 
 from neural_learning_lab import RunConfig, data, experiments, models, storage
 from neural_learning_lab.config import CNN, MLP, FashionMNIST
-from neural_learning_lab.data import fashion
+from neural_learning_lab.data import images as fashion
 
 
 @pytest.fixture
@@ -32,7 +32,7 @@ def test_split_and_prediction(local):
     assert x.shape == (10, 1, 28, 28) and x.dtype == torch.float32
     assert x.min() == 0 and x.max() == 1
     assert y.dtype == torch.long
-    images, labels = fashion.examples(a.indices["validation"])
+    images, labels = fashion.examples("fashion_mnist", a.indices["validation"])
     assert torch.equal(images, x[:8]) and torch.equal(labels, y[:8])
     for spec in (MLP(), CNN()):
         model = models.build(RunConfig(dataset=FashionMNIST(), model=spec))

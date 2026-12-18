@@ -12,7 +12,7 @@ import torch
 from filelock import FileLock, Timeout
 
 from . import data, models, storage, training
-from .config import RunConfig, check_environment
+from .config import RunConfig, Synthetic, check_environment
 from .storage import RunError, fingerprint, load_model, load_run, write_json
 
 
@@ -36,8 +36,12 @@ def _metadata(config: RunConfig, bundle: data.DataBundle) -> dict:
     return {
         "dataset_id": config.dataset.name,
         "dataset_version": version("scikit-learn")
-        if config.dataset.name == "two_moons"
-        else "Fashion-MNIST-v1",
+        if isinstance(config.dataset, Synthetic)
+        else {
+            "fashion_mnist": "Fashion-MNIST-v1",
+            "mnist": "MNIST-v1",
+            "cifar10": "CIFAR-10-v1",
+        }[config.dataset.name],
         "indices": bundle.indices,
         "split_hash": fingerprint(bundle.indices),
         "preprocessing": bundle.preprocessing,
@@ -85,7 +89,7 @@ def _execute(config: RunConfig, folder: Path, on_progress: Callable | None) -> N
         header = {
             "format_version": 1,
             "run_id": folder.name,
-            "config": config.model_dump(),
+            "config": config.model_dump(exclude_none=True),
         }
         write_json(folder / "config.json", header)
         write_json(folder / "environment.json", _environment())
@@ -160,7 +164,7 @@ def _conditions(saved: storage.Run) -> dict:
     )
     return _flatten(
         {
-            "config": saved.config.model_dump(),
+            "config": saved.config.model_dump(exclude_none=True),
             "data": metadata,
             "environment": environment,
             "gradient_rules": rules or None,

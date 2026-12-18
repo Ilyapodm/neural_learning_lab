@@ -136,7 +136,7 @@ def _load(folder: Path) -> Run:
         raise RunError("Несовместимая версия формата или неверный ID запуска.")
     config = RunConfig.model_validate(header["config"])
     if (
-        config.model_dump() != header["config"]
+        config.model_dump(exclude_none=True) != header["config"]
         or fingerprint(header) != status["config_hash"]
     ):
         raise RunError("Сохранённая конфигурация неполна.")

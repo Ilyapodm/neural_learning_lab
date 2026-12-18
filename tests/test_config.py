@@ -71,9 +71,9 @@ def test_float_ranges(schema, field, valid, invalid):
         {"model": {"name": "cnn_v1"}},
         {"dataset": {"name": "fashion_mnist", "noise": 0}},
         {"dataset": {"name": "fashion_mnist"}, "model": {"name": "cnn_v1", "width": 8}},
-        {"model": {"name": "mlp", "activation": "gelu"}},
+        {"model": {"name": "mlp", "activation": "unknown"}},
         {"device": "mps"},
-        {"optimizer": "adamw"},
+        {"optimizer": "unknown"},
         {"epoch": 2},
     ],
 )

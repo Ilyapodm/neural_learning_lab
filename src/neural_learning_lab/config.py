@@ -17,23 +17,63 @@ class Settings(BaseModel):
     )
 
 
-class TwoMoons(Settings):
-    name: Literal["two_moons"] = "two_moons"
+class Synthetic(Settings):
     samples: int = Field(default=2000, ge=100, le=10000)
     noise: float = Field(default=0.2, ge=0)
     preprocessing: Literal["standardize", "none"] = "standardize"
 
+    @property
+    def classes(self) -> int:
+        return 2
 
-class FashionMNIST(Settings):
-    name: Literal["fashion_mnist"] = "fashion_mnist"
+
+class TwoMoons(Synthetic):
+    name: Literal["two_moons"] = "two_moons"
+
+
+class TwoCircles(Synthetic):
+    name: Literal["two_circles"] = "two_circles"
+    noise: float = Field(default=0.08, ge=0)
+    factor: float = Field(default=0.5, gt=0, lt=1)
+
+
+class Blobs(Synthetic):
+    name: Literal["blobs"] = "blobs"
+    centers: int = Field(default=3, ge=3, le=6)
+    noise: float = Field(default=1.5, ge=0)
+
+    @property
+    def classes(self) -> int:
+        return self.centers
+
+
+class Images(Settings):
     preprocessing: Literal["scale_0_1"] = "scale_0_1"
+
+
+class FashionMNIST(Images):
+    name: Literal["fashion_mnist"] = "fashion_mnist"
+
+
+class MNIST(Images):
+    name: Literal["mnist"] = "mnist"
+
+
+class CIFAR10(Images):
+    name: Literal["cifar10"] = "cifar10"
+
+
+DATASET_TYPES = {
+    spec().name: spec
+    for spec in (TwoMoons, TwoCircles, Blobs, FashionMNIST, MNIST, CIFAR10)
+}
 
 
 class MLP(Settings):
     name: Literal["mlp"] = "mlp"
     depth: int = Field(default=2, ge=1, le=5)
     width: int = Field(default=64, ge=8, le=512)
-    activation: Literal["relu", "tanh"] = "relu"
+    activation: Literal["relu", "tanh", "sigmoid", "gelu", "leaky_relu"] = "relu"
 
 
 class CNN(Settings):
@@ -41,11 +81,12 @@ class CNN(Settings):
 
 
 class RunConfig(Settings):
-    dataset: TwoMoons | FashionMNIST = Field(
+    dataset: TwoMoons | TwoCircles | Blobs | FashionMNIST | MNIST | CIFAR10 = Field(
         default_factory=TwoMoons, discriminator="name"
     )
     model: MLP | CNN = Field(default_factory=MLP, discriminator="name")
-    optimizer: Literal["adam", "sgd"] = "adam"
+    optimizer: Literal["adam", "sgd", "adamw", "sgd_momentum"] = "adam"
+    momentum: float | None = Field(default=None, gt=0, lt=1)
     learning_rate: float = Field(default=0.001, gt=0)
     batch_size: int = Field(default=64, ge=1, le=128)
     epochs: int = Field(default=20, ge=1, le=100)
@@ -56,9 +97,13 @@ class RunConfig(Settings):
 
     @model_validator(mode="after")
     def check_pair(self) -> Self:
-        if self.model.name == "cnn_v1" and self.dataset.name == "two_moons":
+        if (self.optimizer == "sgd_momentum") != (self.momentum is not None):
             raise ValueError(
-                "Для Two Moons выберите MLP. CNN доступна для Fashion-MNIST."
+                "Только для SGD с Momentum укажите коэффициент строго между 0 и 1."
+            )
+        if self.model.name == "cnn_v1" and isinstance(self.dataset, Synthetic):
+            raise ValueError(
+                "Для синтетических данных выберите MLP. CNN доступна для изображений."
             )
         return self
 
@@ -67,7 +112,7 @@ def config_errors(error: ValidationError) -> list[str]:
     """Сообщения для формы ввода без зависимости от Streamlit."""
     messages = []
     for issue in error.errors():
-        field = ".".join(map(str, issue["loc"])) or "model"
+        field = ".".join(map(str, issue["loc"])) or "Настройки"
         ctx = issue.get("ctx") or {}
         reason = {
             "int_type": "требуется целое число",
