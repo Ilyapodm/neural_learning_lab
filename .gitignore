@@ -1,3 +1,8 @@
+.DS_Store
+/docs/example_submission_of_work/
+/runs/
+/data/
+
 # Python-generated files
 __pycache__/
 *.py[oc]

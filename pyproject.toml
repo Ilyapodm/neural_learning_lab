@@ -1,9 +1,37 @@
 [project]
 name = "neural-learning-lab"
 version = "0.1.0"
-description = "Add your description here"
+description = "Локальная лаборатория воспроизводимых экспериментов с нейронными сетями"
 readme = "README.md"
-requires-python = ">=3.13"
+requires-python = ">=3.13,<3.14"
 dependencies = [
+    "matplotlib>=3.10",
+    "numpy>=2.2",
+    "pydantic>=2.10,<3",
+    "scikit-learn>=1.6",
     "streamlit>=1.65.0",
+    "torch>=2.7",
+    "torchvision>=0.22",
 ]
+
+[dependency-groups]
+dev = ["psutil>=6", "pytest>=8", "ruff>=0.11"]
+
+[build-system]
+requires = ["uv_build>=0.9.18,<0.10"]
+build-backend = "uv_build"
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu", marker = "sys_platform != 'darwin'" }]
+torchvision = [{ index = "pytorch-cpu", marker = "sys_platform != 'darwin'" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff.lint]
+extend-select = ["I"]
