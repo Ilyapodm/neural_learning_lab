@@ -24,7 +24,9 @@ class DataBundle:
 def prepare(config: RunConfig) -> DataBundle:
     dataset = config.dataset
     if not isinstance(dataset, TwoMoons):
-        raise NotImplementedError("Пока поддерживается только Two Moons.")
+        from . import fashion
+
+        return fashion.prepare(config)
     x, y = make_moons(
         n_samples=dataset.samples, noise=dataset.noise, random_state=config.seed
     )

@@ -28,13 +28,16 @@ def _environment() -> dict:
         "threads": torch.get_num_threads(),
         "numpy": version("numpy"),
         "sklearn": version("scikit-learn"),
+        "torchvision": version("torchvision"),
     }
 
 
 def _metadata(config: RunConfig, bundle: data.DataBundle) -> dict:
     return {
         "dataset_id": config.dataset.name,
-        "dataset_version": version("scikit-learn"),
+        "dataset_version": version("scikit-learn")
+        if config.dataset.name == "two_moons"
+        else "Fashion-MNIST-v1",
         "indices": bundle.indices,
         "split_hash": fingerprint(bundle.indices),
         "preprocessing": bundle.preprocessing,

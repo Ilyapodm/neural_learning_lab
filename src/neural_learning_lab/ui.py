@@ -8,7 +8,7 @@ import torch
 from pydantic import ValidationError
 
 from . import experiments, plots, storage
-from .config import MLP, RunConfig, TwoMoons, config_errors
+from .config import CNN, MLP, FashionMNIST, RunConfig, TwoMoons, config_errors
 
 STATES = {
     "completed": "Завершён",
@@ -22,19 +22,27 @@ COLORS = ["#086B62", "#B95016", "#3859B0", "#944A95"]
 
 def _form() -> RunConfig | None:
     st.subheader("Новый эксперимент")
-    st.caption("Two Moons  ·  MLP  ·  2 класса")
-    with st.form("training", border=False, enter_to_submit=False):
+    fashion = (
+        st.selectbox("Набор данных", ["Two Moons", "Fashion-MNIST"]) == "Fashion-MNIST"
+    )
+    cnn = fashion and st.selectbox("Модель", ["MLP", "CNN"]) == "CNN"
+    if fashion:
+        st.caption("10 классов · 28 × 28 · 50 000 обучающих примеров")
+    else:
+        st.caption("MLP · 2 класса")
+    with st.form(f"training_{fashion}_{cnn}", border=False, enter_to_submit=False):
         left, right = st.columns(2)
-        epochs = left.number_input("Эпохи", 1, 100, 20)
-        batch = right.number_input("Размер пакета", 1, 128, 64)
+        epochs = left.number_input("Эпохи", 1, 100, 2 if fashion else 20)
+        batch = right.number_input("Размер пакета", 1, 128, 128 if fashion else 64)
         lr = st.number_input(
             "Скорость обучения", value=0.001, step=0.001, format="%.6f"
         )
         optimizer = st.selectbox("Оптимизатор", ["Adam", "SGD"])
         with st.expander("Архитектура и регуляризация"):
-            depth = st.number_input("Скрытые слои", 1, 5, 2)
-            width = st.number_input("Нейронов в слое", 8, 512, 64)
-            activation = st.selectbox("Активация", ["ReLU", "Tanh"])
+            if not cnn:
+                depth = st.number_input("Скрытые слои", 1, 5, 2)
+                width = st.number_input("Нейронов в слое", 8, 512, 64)
+                activation = st.selectbox("Активация", ["ReLU", "Tanh"])
             dropout = st.number_input(
                 "Dropout", 0.0, 0.999999, 0.0, step=0.05, format="%.6f"
             )
@@ -42,9 +50,10 @@ def _form() -> RunConfig | None:
                 "Weight decay", 0.0, value=0.0, step=0.0001, format="%.6f"
             )
         with st.expander("Данные и устройство"):
-            samples = st.number_input("Количество точек", 100, 10000, 2000)
-            noise = st.number_input("Шум", 0.0, value=0.2, step=0.05)
-            scale = st.checkbox("Стандартизация по train", value=True)
+            if not fashion:
+                samples = st.number_input("Количество точек", 100, 10000, 2000)
+                noise = st.number_input("Шум", 0.0, value=0.2, step=0.05)
+                scale = st.checkbox("Стандартизация по train", value=True)
             seed = st.number_input("Seed", 0, 4294967295, 42)
             device = st.selectbox(
                 "Устройство", ["CPU", "CUDA"] if torch.cuda.is_available() else ["CPU"]
@@ -54,12 +63,16 @@ def _form() -> RunConfig | None:
         ):
             return None
     return RunConfig(
-        dataset=TwoMoons(
+        dataset=FashionMNIST()
+        if fashion
+        else TwoMoons(
             samples=samples,
             noise=noise,
             preprocessing="standardize" if scale else "none",
         ),
-        model=MLP(depth=depth, width=width, activation=activation.lower()),
+        model=CNN()
+        if cnn
+        else MLP(depth=depth, width=width, activation=activation.lower()),
         epochs=epochs,
         batch_size=batch,
         learning_rate=lr,
@@ -180,9 +193,32 @@ def _train(root, config):
     st.rerun()
 
 
-def _boundary(root, saved):
-    st.markdown("**Граница решений**")
+def _predictions(root, saved):
     model = storage.load_model(root, saved.run_id)
+    if isinstance(saved.config.dataset, FashionMNIST):
+        from .data.fashion import examples
+
+        st.markdown("**Предсказания на валидации**")
+        try:
+            images, labels = examples(saved.data["indices"]["validation"])
+        except ValueError as exc:
+            st.warning(str(exc))
+            return
+        with torch.inference_mode():
+            predictions = model(images).argmax(1)
+        classes = saved.data["classes"]
+        for start in range(0, len(images), 4):
+            for col, i in zip(
+                st.columns(4), range(start, min(start + 4, len(images))), strict=False
+            ):
+                col.image(images[i, 0].numpy(), width="stretch", clamp=True)
+                actual, predicted = classes[labels[i]], classes[predictions[i]]
+                col.caption(f"Класс · {actual}")
+                col.markdown(
+                    f":{'green' if actual == predicted else 'red'}[→ {predicted}]"
+                )
+        return
+    st.markdown("**Граница решений**")
     st.pyplot(plots.decision_boundary(model, saved.config, saved.data))
     st.caption("Фон — прогноз модели. Точки — истинные классы валидационной выборки.")
 
@@ -190,6 +226,9 @@ def _boundary(root, saved):
 def _result(root, saved):
     status = saved.status
     config = saved.config
+    st.markdown(
+        f"**{config.dataset.name.replace('fashion_mnist', 'Fashion-MNIST').replace('two_moons', 'Two Moons')} · {config.model.name.upper()}**"
+    )
     st.caption(
         f"{STATES[status['state']]} · {len(saved.epochs)} из {config.epochs} эпох · {config.optimizer.upper()} · шаг {config.learning_rate:g} · seed {config.seed}"
     )
@@ -214,7 +253,7 @@ def _result(root, saved):
             _gradients(saved.epochs)
         if status["state"] == "completed":
             with right:
-                _boundary(root, saved)
+                _predictions(root, saved)
     with st.expander("Конфигурация и окружение"):
         st.code(saved.run_id, language=None)
         st.json(config.model_dump())
@@ -282,10 +321,10 @@ def _comparison(root, a, b):
     for col, label, key in zip(st.columns(2), ("A", "B"), (a, b), strict=True):
         with col:
             saved = storage.load_run(root, key)
-            st.subheader(f"{label} · {key[:8]}")
+            st.subheader(f"{label} · {saved.config.model.name.upper()} · {key[:8]}")
             _gradients(saved.epochs)
             if saved.status["state"] == "completed":
-                _boundary(root, saved)
+                _predictions(root, saved)
 
 
 def _history(root):

@@ -11,12 +11,20 @@ from ..config import MLP, RunConfig, TwoMoons
 
 def build(config: RunConfig, *, seed: bool = True) -> nn.Module:
     spec = config.model
-    if not isinstance(spec, MLP):
-        raise NotImplementedError("Пока поддерживается только MLP.")
     if seed:
         random.seed(config.seed)
         np.random.seed(config.seed)
         torch.manual_seed(config.seed)
+    if not isinstance(spec, MLP):
+        model = nn.Sequential()
+        for i, (start, end) in enumerate(((1, 16), (16, 32))):
+            model.add_module(f"conv_{i}", nn.Conv2d(start, end, 3, padding=1))
+            model.add_module(f"relu_{i}", nn.ReLU())
+            model.add_module(f"pool_{i}", nn.MaxPool2d(2))
+        model.add_module("flatten", nn.Flatten())
+        model.add_module("dropout", nn.Dropout(config.dropout))
+        model.add_module("output", nn.Linear(32 * 7 * 7, 10))
+        return model
     inputs, classes = (2, 2) if isinstance(config.dataset, TwoMoons) else (784, 10)
     activation = nn.ReLU if spec.activation == "relu" else nn.Tanh
     model = nn.Sequential()
