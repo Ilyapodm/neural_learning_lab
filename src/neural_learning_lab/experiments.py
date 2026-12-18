@@ -108,8 +108,14 @@ def _execute(config: RunConfig, folder: Path, on_progress: Callable | None) -> N
         result = training.fit(
             model, bundle.train, bundle.validation, config, save_epoch
         )
-        if len(result.epochs) != config.epochs:
+        if (
+            len(result.epochs) != config.epochs
+            and result.stop_reason != "early_stopping"
+        ):
             raise RunError("Обучение завершилось до последней эпохи.")
+        best = folder / "best.pt"
+        with storage.atomic_path(best) as tmp:
+            torch.save(result.best_weights, tmp)
         checkpoint = folder / "last.pt"
         with storage.atomic_path(checkpoint) as tmp:
             torch.save(model.state_dict(), tmp)
@@ -120,6 +126,10 @@ def _execute(config: RunConfig, folder: Path, on_progress: Callable | None) -> N
                 "state": "completed",
                 "seconds": result.seconds,
                 "checkpoint_sha256": storage.digest(checkpoint),
+                "best_sha256": storage.digest(best),
+                "best_epoch": result.best_epoch,
+                "last_epoch": len(result.epochs),
+                "stop_reason": result.stop_reason,
             },
         )
     except Exception as exc:
@@ -139,7 +149,9 @@ def evaluate_test(root: Path, run_id: str) -> dict:
         raise RunError("Не удалось воспроизвести сохранённые данные и разбиение.")
     result = {
         "run_id": run_id,
-        "checkpoint_sha256": saved.status["checkpoint_sha256"],
+        "checkpoint": saved.checkpoint,
+        "epoch": saved.selected_epoch,
+        "checkpoint_sha256": saved.selected_hash,
         "metrics": training.evaluate(model, bundle.test),
     }
     write_json(root / run_id / "test.json", result)
@@ -205,7 +217,7 @@ def compare(root: Path, left_id: str, right_id: str) -> dict:
         warnings.append("Нормы градиентов измерены по разным правилам или отсутствуют.")
     rows = []
     for saved in pair:
-        last = saved.epochs[-1] if saved.epochs else {}
+        selected = saved.epochs[saved.selected_epoch - 1] if saved.epochs else {}
         rows.append(
             {
                 "run_id": saved.run_id,
@@ -213,8 +225,9 @@ def compare(root: Path, left_id: str, right_id: str) -> dict:
                 "epochs": len(saved.epochs),
                 "seconds": saved.status["seconds"],
                 "parameters": saved.status.get("parameters"),
-                "train": last.get("train"),
-                "validation": last.get("validation"),
+                "selected_epoch": saved.selected_epoch if saved.epochs else None,
+                "train": selected.get("train"),
+                "validation": selected.get("validation"),
                 "test": saved.test["metrics"] if saved.test else None,
             }
         )

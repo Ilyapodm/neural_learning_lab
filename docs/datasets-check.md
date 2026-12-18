@@ -48,3 +48,50 @@ weight decay 0.01, Dropout 0 и пакет 128. У MLP два скрытых с�
 сохранилась точность 86,16% и 47,98% соответственно.
 Проверки форм, лимита параметров, сравнения и загрузки настроек можно повторить
 командой `uv run --locked --offline pytest -q tests/test_architecture.py tests/test_fashion.py`.
+
+## Досрочная остановка и диагностика
+
+Контрольный запуск `a13cc48b-03b1-4e39-8b1f-2e9f724b183a` выполнен
+на CPU. Из корня проекта в `uv run --locked --offline python` можно повторить его.
+
+~~~python
+from pathlib import Path
+from neural_learning_lab import (
+    RunConfig,
+    data,
+    diagnostics,
+    experiments,
+    storage,
+    training,
+)
+from neural_learning_lab.config import TwoMoons
+
+root = Path("runs")
+cfg = RunConfig(dataset=TwoMoons(noise=0.35), epochs=40, patience=3, learning_rate=0.01)
+key = experiments.run(cfg, root)
+saved = storage.load_run(root, key)
+print(key, saved.status)
+validation = data.prepare(cfg).validation
+for name in ("best", "last"):
+    model = storage.load_model(root, key, name)
+    print(name, training.evaluate(model, validation))
+report = diagnostics.validation_predictions(
+    storage.load_model(root, key), cfg, saved.data
+)
+print(report.matrix, len(report.matching(False)))
+~~~
+
+Для MLP 2×64 с ReLU, Adam, batch 64 и seed 42 обучение заняло 0,19 с.
+После трёх эпох без улучшений оно завершилось на эпохе 13 из 40.
+
+| Веса | Эпоха | Loss на валидации | Точность |
+|---|---:|---:|---:|
+| best.pt | 10 | 0,2450 | 90,50% |
+| last.pt | 13 | 0,2623 | 90,00% |
+
+После восстановления обоих файлов метрики совпали с записями эпох.
+Для лучших весов матрица содержит 400 примеров и 38 ошибок. Test не оценивался.
+В старых запусках CNN на Fashion-MNIST (1f5864f4 и f9028227) обнаружено
+1 384 и 1 700 ошибок из 10 000, на CIFAR-10 (cf5298c5) — 2 601 из 5 000.
+Это согласуется с сохранённой точностью. При повторении на другом устройстве
+метрики и момент остановки могут отличаться.

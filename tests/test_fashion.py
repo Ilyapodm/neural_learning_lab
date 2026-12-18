@@ -68,7 +68,7 @@ def test_ui_cnn(local, tmp_path):
     assert "Скрытые слои" not in [w.label for w in ui.number_input]
     next(b for b in ui.button if b.label == "Запустить обучение").click().run()
     assert not ui.exception and not ui.error
-    assert len(ui.image) == 8
+    assert len(ui.image) == 9  # матрица и восемь примеров
     assert sum(item.value.startswith("Класс ·") for item in ui.caption) == 8
 
 

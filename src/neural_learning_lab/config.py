@@ -132,6 +132,7 @@ class RunConfig(Settings):
     learning_rate: float = Field(default=0.001, gt=0)
     batch_size: int = Field(default=64, ge=1, le=128)
     epochs: int = Field(default=20, ge=1, le=100)
+    patience: int | None = Field(default=None, ge=1, le=100)
     seed: int = Field(default=42, ge=0, le=4294967295)
     dropout: float = Field(default=0.0, ge=0, lt=1)
     weight_decay: float = Field(default=0.0, ge=0)

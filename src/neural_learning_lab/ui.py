@@ -7,7 +7,7 @@ import streamlit as st
 import torch
 from pydantic import ValidationError
 
-from . import experiments, models, plots, storage
+from . import diagnostics, experiments, models, plots, storage
 from .comparison import (
     ACTIVATIONS,
     DATASETS,
@@ -256,6 +256,16 @@ def _form() -> RunConfig | None:
                 devices,
                 index=int(preset.device == "cuda" and len(devices) > 1),
             )
+        with st.expander("Досрочная остановка"):
+            early = st.checkbox(
+                "Включить Early Stopping", value=preset.patience is not None
+            )
+            patience = st.number_input(
+                "Эпох без улучшения (patience)", 1, 100, preset.patience or 3
+            )
+            st.caption(
+                "Если ошибка на валидации не снижается столько эпох подряд, обучение остановится. При включении для прогнозов и test используются лучшие веса, иначе последние."
+            )
         preview = st.form_submit_button("Показать архитектуру", width="stretch")
         if (
             not st.form_submit_button(
@@ -275,6 +285,7 @@ def _form() -> RunConfig | None:
         ),
         model=model,
         epochs=epochs,
+        patience=patience if early else None,
         batch_size=batch,
         learning_rate=lr,
         optimizer=optimizer,
@@ -401,39 +412,126 @@ def _train(root, config):
     st.rerun()
 
 
-def _predictions(root, saved):
-    model = storage.load_model(root, saved.run_id)
-    if isinstance(saved.config.dataset, Images):
-        from .data.images import examples
+def _weights(saved):
+    label = "лучшие" if saved.checkpoint == "best" else "последние"
+    return f"{label} веса · эпоха {saved.selected_epoch} · {saved.checkpoint}.pt"
 
-        st.markdown("**Предсказания на валидации**")
+
+def _stop_details(saved):
+    status = saved.status
+    if "best_epoch" in status:
+        reason = (
+            "Досрочная остановка"
+            if status["stop_reason"] == "early_stopping"
+            else "Достигнут лимит эпох"
+        )
+        best = status["best_epoch"]
+        loss = saved.epochs[best - 1]["validation"]["loss"]
+        st.caption(
+            f"{reason} · лучшая эпоха {best} (loss {loss:.5f}) · последняя {len(saved.epochs)}"
+        )
+    st.caption(f"Для метрик и прогнозов выбраны {_weights(saved)}")
+
+
+@st.cache_data(max_entries=2, show_spinner=False)
+def _validation(run_id, weights_hash, data_hash, _model, _saved):
+    return diagnostics.validation_predictions(_model, _saved.config, _saved.data)
+
+
+def _predictions(root, saved, *, comparing=False):
+    model = storage.load_model(root, saved.run_id)
+    images = isinstance(saved.config.dataset, Images)
+    left, right = (st.container(), st.container()) if comparing else st.columns(2)
+    with left:
+        _gradients(saved.epochs)
+        if not images:
+            st.markdown("**Граница решений**")
+            st.pyplot(plots.decision_boundary(model, saved.config, saved.data))
+            st.caption(
+                "Фон — прогноз модели. Точки — истинные классы валидационной выборки."
+            )
+    with st.spinner("Проверяем прогнозы на валидации…"):
         try:
-            images, labels = examples(
-                saved.config.dataset.name, saved.data["indices"]["validation"]
+            report = _validation(
+                saved.run_id,
+                saved.selected_hash,
+                saved.status["data_hash"],
+                model,
+                saved,
             )
         except ValueError as exc:
             st.warning(str(exc))
             return
-        with torch.inference_mode():
-            predictions = model(images).argmax(1)
-        classes = saved.data["classes"]
-        for start in range(0, len(images), 4):
-            for col, i in zip(
-                st.columns(4), range(start, min(start + 4, len(images))), strict=False
-            ):
-                image = (
-                    images[i, 0] if images.shape[1] == 1 else images[i].permute(1, 2, 0)
-                )
-                col.image(image.numpy(), width="stretch", clamp=True)
-                actual, predicted = classes[labels[i]], classes[predictions[i]]
-                col.caption(f"Класс · {actual}")
-                col.markdown(
-                    f":{'green' if actual == predicted else 'red'}[→ {predicted}]"
-                )
+    classes = saved.data["classes"]
+    with right:
+        st.markdown("**Матрица ошибок · валидация**")
+        errors = int(report.matrix.sum() - report.matrix.diagonal().sum())
+        st.caption(
+            f"Ошибок {errors} из {len(report.actual)}. Строки — истинные классы, столбцы — прогнозы. На диагонали верные ответы."
+        )
+        st.pyplot(plots.confusion_matrix(report.matrix.numpy(), classes))
+    _examples(saved, report, classes, images, comparing)
+
+
+def _examples(saved, report, classes, images, comparing):
+    st.markdown("**Предсказания на валидации**")
+    key = saved.run_id
+    modes = {"Все": None, "Верные": True, "Ошибочные": False}
+    mode = st.radio("Прогнозы", list(modes), horizontal=True, key=f"mode_{key}")
+
+    def choose(col, label, suffix):
+        value = col.selectbox(label, ["Все", *classes], key=f"{suffix}_{key}")
+        return None if value == "Все" else classes.index(value)
+
+    a, b = st.columns(2)
+    actual = choose(a, "Истинный класс", "actual")
+    predicted = choose(b, "Предсказанный класс", "predicted")
+    matches = report.matching(modes[mode], actual, predicted)
+    if not matches:
+        st.info("По этим фильтрам нет примеров.")
         return
-    st.markdown("**Граница решений**")
-    st.pyplot(plots.decision_boundary(model, saved.config, saved.data))
-    st.caption("Фон — прогноз модели. Точки — истинные классы валидационной выборки.")
+    pages = (len(matches) + 7) // 8
+    page = 1
+    if pages > 1:
+        page = st.number_input(
+            f"Страница из {pages}",
+            1,
+            pages,
+            1,
+            key=f"page_{key}_{mode}_{actual}_{predicted}",
+        )
+    start = (page - 1) * 8
+    visible = matches[start : start + 8]
+    st.caption(
+        f"Примеры {start + 1}–{start + len(visible)} из {len(matches)}. Уверенность — максимум Softmax. Высокое значение не гарантирует правильный ответ."
+    )
+    if images:
+        width = 4 if comparing else 8
+        for pos, i in enumerate(visible):
+            if pos % width == 0:
+                columns = st.columns(width)
+            col = columns[pos % width]
+            sample = report.samples[i]
+            image = sample[0] if sample.shape[0] == 1 else sample.permute(1, 2, 0)
+            col.image(image.numpy(), width="stretch")
+            truth, guess = classes[report.actual[i]], classes[report.predicted[i]]
+            col.caption(f"Класс · {truth}")
+            col.markdown(f":{'green' if truth == guess else 'red'}[→ {guess}]")
+            col.caption(f"{report.confidence[i]:.1%}")
+    else:
+        st.table(
+            [
+                {
+                    "X": f"{report.samples[i, 0]:.3f}",
+                    "Y": f"{report.samples[i, 1]:.3f}",
+                    "Класс": classes[report.actual[i]],
+                    "Прогноз": classes[report.predicted[i]],
+                    "Softmax": f"{report.confidence[i]:.1%}",
+                }
+                for i in visible
+            ],
+            hide_index=True,
+        )
 
 
 def _manage(root, saved):
@@ -490,12 +588,14 @@ def _result(root, saved):
     if status.get("error"):
         st.error(status["error"])
     if saved.epochs:
-        last = saved.epochs[-1]["validation"]
+        if status["state"] == "completed":
+            _stop_details(saved)
+        selected = saved.epochs[saved.selected_epoch - 1]["validation"]
         for col, (label, value) in zip(
             st.columns(4),
             [
-                ("Точность · валидация", f"{last['accuracy']:.2%}"),
-                ("Ошибка · валидация", f"{last['loss']:.4f}"),
+                ("Точность · валидация", f"{selected['accuracy']:.2%}"),
+                ("Ошибка · валидация", f"{selected['loss']:.4f}"),
                 ("Параметры", status.get("parameters", "—")),
                 ("Время", f"{status['seconds']:.2f} с"),
             ],
@@ -503,12 +603,10 @@ def _result(root, saved):
         ):
             col.metric(label, value, border=True)
         _metrics({"": saved.epochs})
-        left, right = st.columns(2)
-        with left:
-            _gradients(saved.epochs)
         if status["state"] == "completed":
-            with right:
-                _predictions(root, saved)
+            _predictions(root, saved)
+        else:
+            _gradients(saved.epochs)
     with st.expander("Конфигурация и окружение"):
         st.code(saved.run_id, language=None)
         st.json(config.model_dump(exclude_none=True))
@@ -518,6 +616,7 @@ def _result(root, saved):
     if status["state"] == "completed":
         st.divider()
         st.subheader("Итоговая оценка")
+        st.caption(f"Для test выбраны {_weights(saved)}")
         if saved.test:
             scores = saved.test["metrics"]
             st.success(
@@ -559,9 +658,11 @@ def _comparison(root, a, b):
         with col:
             saved = storage.load_run(root, key)
             st.subheader(f"{label} · {MODELS[saved.config.model.name]} · {key[:8]}")
-            _gradients(saved.epochs)
             if saved.status["state"] == "completed":
-                _predictions(root, saved)
+                _stop_details(saved)
+                _predictions(root, saved, comparing=True)
+            else:
+                _gradients(saved.epochs)
 
 
 def _swap_runs():

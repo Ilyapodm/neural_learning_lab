@@ -18,6 +18,7 @@ from pydantic import Field
 
 from . import models
 from .config import RunConfig, Settings
+from .training import StoppingRule
 
 
 class RunError(ValueError):
@@ -57,6 +58,24 @@ class Run:
     test: dict | None
     annotation: Annotation
     annotation_error: str | None = None
+
+    @property
+    def checkpoint(self) -> str:
+        if self.status["state"] == "completed" and self.config.patience is not None:
+            return "best"
+        return "last"
+
+    @property
+    def selected_epoch(self) -> int:
+        return (
+            self.status["best_epoch"] if self.checkpoint == "best" else len(self.epochs)
+        )
+
+    @property
+    def selected_hash(self) -> str:
+        return self.status[
+            "best_sha256" if self.checkpoint == "best" else "checkpoint_sha256"
+        ]
 
 
 @contextmanager
@@ -129,6 +148,37 @@ def _status(folder: Path) -> dict:
     return status
 
 
+def _check_completed(folder, config, status, epochs):
+    if not epochs or len(epochs) > config.epochs:
+        raise RunError("Неверное число сохранённых эпох.")
+    rule = StoppingRule(config.patience)
+    for entry in epochs:
+        stop = rule.observe(entry["epoch"], entry["validation"]["loss"])
+        if stop and entry["epoch"] < len(epochs):
+            raise RunError("Есть эпохи после досрочной остановки.")
+    if len(epochs) < config.epochs and not stop:
+        raise RunError("Сохранены не все эпохи.")
+    if digest(folder / "last.pt") != status["checkpoint_sha256"]:
+        raise RunError("Повреждён checkpoint last.pt.")
+    # В старом формате v1 сохранялась только последняя эпоха.
+    if config.patience is None and not {
+        "best_epoch",
+        "best_sha256",
+        "last_epoch",
+        "stop_reason",
+    }.intersection(status):
+        return
+    reason = "epoch_limit" if len(epochs) == config.epochs else "early_stopping"
+    if (
+        status["last_epoch"] != len(epochs)
+        or status["best_epoch"] != rule.best_epoch
+        or status["stop_reason"] != reason
+    ):
+        raise RunError("Сведения об остановке не совпадают с историей эпох.")
+    if digest(folder / "best.pt") != status["best_sha256"]:
+        raise RunError("Повреждён checkpoint best.pt.")
+
+
 def _load(folder: Path) -> Run:
     status = _status(folder)
     header = _read(folder / "config.json")
@@ -167,17 +217,18 @@ def _load(folder: Path) -> Run:
             raise RunError(f"Нарушена последовательность эпох в {path.name}.")
         epochs.append(record)
     if done:
-        if len(epochs) != config.epochs:
-            raise RunError("Сохранены не все эпохи.")
-        if digest(folder / "last.pt") != status["checkpoint_sha256"]:
-            raise RunError("Повреждён checkpoint last.pt.")
+        _check_completed(folder, config, status, epochs)
+    run = Run(folder.name, config, status, env, data, epochs, None, Annotation())
     test = None
     if (folder / "test.json").exists():
         test = _read(folder / "test.json")
         Scores.model_validate(test["metrics"])
         if (
             test["run_id"] != folder.name
-            or test["checkpoint_sha256"] != status["checkpoint_sha256"]
+            or not done
+            or test["checkpoint_sha256"] != run.selected_hash
+            or test.get("checkpoint", "last") != run.checkpoint
+            or test.get("epoch", len(epochs)) != run.selected_epoch
         ):
             raise RunError("Итоговая оценка относится к другому checkpoint.")
     annotation = Annotation()
@@ -187,9 +238,8 @@ def _load(folder: Path) -> Run:
             annotation = Annotation.model_validate(_read(folder / "annotation.json"))
         except ValueError:
             warning = "Не удалось прочитать название и заметку. Сохраните их заново."
-    return Run(
-        folder.name, config, status, env, data, epochs, test, annotation, warning
-    )
+    run.test, run.annotation, run.annotation_error = test, annotation, warning
+    return run
 
 
 def load_run(root: Path, run_id: str) -> Run:
@@ -226,7 +276,9 @@ def list_runs(root: Path) -> list[dict]:
                     "dataset": run.config.dataset.name,
                     "model": run.config.model.name,
                     "title": run.annotation.title,
-                    "accuracy": run.epochs[-1]["validation"]["accuracy"]
+                    "accuracy": run.epochs[run.selected_epoch - 1]["validation"][
+                        "accuracy"
+                    ]
                     if run.epochs
                     else None,
                 }
@@ -238,13 +290,21 @@ def list_runs(root: Path) -> list[dict]:
     return sorted(entries, key=lambda item: item.get("started_at", ""), reverse=True)
 
 
-def load_model(root: Path, run_id: str) -> torch.nn.Module:
+def load_model(
+    root: Path, run_id: str, checkpoint: str | None = None
+) -> torch.nn.Module:
     run = load_run(root, run_id)
     if run.status["state"] != "completed":
         raise RunError("Для восстановления нужен завершённый запуск.")
+    if checkpoint is None:
+        checkpoint = run.checkpoint
+    if checkpoint not in ("last", "best") or (
+        checkpoint == "best" and "best_sha256" not in run.status
+    ):
+        raise RunError("Запрошенные веса отсутствуют в этом запуске.")
     try:
         weights = torch.load(
-            root / run_id / "last.pt", map_location="cpu", weights_only=True
+            root / run_id / f"{checkpoint}.pt", map_location="cpu", weights_only=True
         )
         with torch.device("meta"):
             model = models.build(run.config, seed=False)

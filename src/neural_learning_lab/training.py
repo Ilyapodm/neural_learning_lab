@@ -17,6 +17,21 @@ from .diagnostics import gradient_norms
 class TrainingResult:
     epochs: list[dict]
     seconds: float
+    best_epoch: int
+    best_weights: dict[str, torch.Tensor]
+    stop_reason: str
+
+
+@dataclass
+class StoppingRule:
+    patience: int | None
+    best_epoch: int = 0
+    best_loss: float = math.inf
+
+    def observe(self, epoch: int, loss: float) -> bool:
+        if loss < self.best_loss:
+            self.best_epoch, self.best_loss = epoch, loss
+        return self.patience is not None and epoch - self.best_epoch >= self.patience
 
 
 def _pass(
@@ -84,10 +99,18 @@ def fit(
         return perf_counter()
 
     history = []
+    rule = StoppingRule(config.patience)
+    reason = "epoch_limit"
     start = timestamp()
     for epoch in range(1, config.epochs + 1):
         metrics, norms = _pass(model, train, optimizer)
         validation = evaluate(model, val)
+        stop = rule.observe(epoch, validation["loss"])
+        if rule.best_epoch == epoch:
+            best_weights = {
+                key: value.detach().to("cpu", copy=True)
+                for key, value in model.state_dict().items()
+            }
         end = timestamp()
         record = {
             "epoch": epoch,
@@ -98,4 +121,7 @@ def fit(
         history.append(record)
         if on_epoch is not None:
             on_epoch(record)
-    return TrainingResult(history, end - start)
+        if stop and epoch < config.epochs:
+            reason = "early_stopping"
+            break
+    return TrainingResult(history, end - start, rule.best_epoch, best_weights, reason)

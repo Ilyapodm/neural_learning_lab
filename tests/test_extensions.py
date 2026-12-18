@@ -170,7 +170,9 @@ def test_new_form(tmp_path, image_sources):
     choose("Модель", "CNN")
     choose("Оптимизатор", "AdamW")
     next(b for b in ui.button if b.label == "Запустить обучение").click().run()
-    assert not ui.exception and not ui.error and len(ui.image) == 6
+    assert (
+        not ui.exception and not ui.error and len(ui.image) == 7
+    )  # матрица и шесть примеров
     ui.toggle[0].set_value(True).run()
     assert ui.warning and not ui.exception
 

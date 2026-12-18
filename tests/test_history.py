@@ -109,9 +109,13 @@ def test_edit_filter_load_and_delete(tmp_path):
     click("Сохранить изменения")
     assert storage.load_run(tmp_path, key).annotation.note == "Описание"
     click("Загрузить настройки")
-    assert ui.number_input[2].value == 0.02
-    assert ui.number_input[3].value == 3
-    assert not ui.checkbox[0].value
+    assert (
+        next(w for w in ui.number_input if w.label == "Скорость обучения").value == 0.02
+    )
+    assert next(w for w in ui.number_input if w.label == "Скрытые слои").value == 3
+    assert not next(
+        w for w in ui.checkbox if w.label == "Стандартизация по train"
+    ).value
     assert len(storage.list_runs(tmp_path)) == 1
     ui.selectbox(key="filter_model").select("CNN").run()
     assert not ui.exception and "нет запусков" in ui.info[0].value

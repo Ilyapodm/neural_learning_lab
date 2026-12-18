@@ -129,3 +129,9 @@ if __name__ == "__main__":
         parser.exit(
             1, f"Ошибка загрузки. Проверьте подключение и место на диске. {exc}\n"
         )
+
+
+def validation_examples(name: str, indices: list[int]):
+    """Выбрать только валидационные примеры в исходном uint8."""
+    pixels, labels = _local(name, True).tensors
+    return pixels[indices], labels[indices]

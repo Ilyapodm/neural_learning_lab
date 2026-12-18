@@ -70,6 +70,7 @@ GROUPS = {
         "config.learning_rate": "Скорость обучения",
         "config.batch_size": "Размер пакета",
         "config.epochs": "Эпохи",
+        "config.patience": "Досрочная остановка · patience",
         "config.seed": "Seed",
         "config.weight_decay": "Weight decay",
         "gradient_rules": "Измерение градиентов",
@@ -112,6 +113,8 @@ def grouped_differences(differences):
                 or field == "config.momentum"
                 else "Нет данных"
             )
+            if field == "config.patience":
+                missing = "Выключена"
             a, b = [missing if v is None else _label(v) for v in differences[field]]
             if field == "config.model.name" and a == b:
                 continue
@@ -186,4 +189,5 @@ def summary_rows(summary, *, comparable=True):
     add("Время обучения", a["seconds"], b["seconds"], 3, -1, " с", True)
     add("Обучаемые параметры", a["parameters"], b["parameters"], 0, relative=True)
     add("Завершено эпох", a["epochs"], b["epochs"], 0)
+    add("Эпоха для оценки", a.get("selected_epoch"), b.get("selected_epoch"), 0)
     return rows
