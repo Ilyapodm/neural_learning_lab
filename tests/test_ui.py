@@ -42,3 +42,38 @@ def test_invalid_rate_does_not_train(tmp_path):
     next(b for b in ui.button if b.label == "Запустить обучение").click().run()
     assert not ui.exception and "learning_rate" in ui.error[0].value
     assert not storage.list_runs(tmp_path)
+
+
+def test_mlp_reset(tmp_path):
+    from neural_learning_lab.config import MLP
+
+    ui = AppTest.from_string(
+        f"from pathlib import Path\nfrom neural_learning_lab.ui import app\napp(Path({str(tmp_path)!r}))",
+        default_timeout=60,
+    ).run()
+    numbers = {w.label: w for w in ui.number_input}
+    for label, value in {
+        "Скрытые слои": 4,
+        "Нейронов в слое": 128,
+        "Dropout": 0.2,
+        "Weight decay": 0.01,
+        "Эпохи": 1,
+        "Seed": 32,
+        "Скорость обучения": 0.02,
+    }.items():
+        numbers[label].set_value(value)
+    next(w for w in ui.selectbox if w.label == "Активация").select("GELU")
+    next(
+        b for b in ui.button if b.label == "Сбросить к стандартной архитектуре"
+    ).click().run()
+    assert (
+        not ui.exception
+        and not ui.error
+        and not ui.warning
+        and not storage.list_runs(tmp_path)
+    )
+    next(b for b in ui.button if b.label == "Запустить обучение").click().run()
+    (entry,) = storage.list_runs(tmp_path)
+    cfg = storage.load_run(tmp_path, entry["run_id"]).config
+    assert cfg.model == MLP() and cfg.dropout == cfg.weight_decay == 0
+    assert (cfg.epochs, cfg.seed, cfg.learning_rate) == (1, 32, 0.02)

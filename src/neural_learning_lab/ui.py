@@ -44,19 +44,9 @@ def _choice(label, options, current, **kwargs):
     return list(options)[values.index(selected)]
 
 
-def _reset_cnn(prefix):
-    spec = models.FIXED_CNN
-    st.session_state.update(
-        {
-            prefix + "blocks": spec.blocks,
-            prefix + "channels": spec.channels,
-            prefix + "kernel": spec.kernel,
-            prefix + "activation": ACTIVATIONS[spec.activation],
-            prefix + "pooling": POOLING[spec.pooling],
-            prefix + "batch_norm": spec.batch_norm,
-            prefix + "dropout": 0.0,
-        }
-    )
+def _reset_architecture(key):
+    # Обновляем ключи только у полей раздела, сохраняя остальные правки формы.
+    st.session_state[key] = st.session_state.get(key, 0) + 1
 
 
 def _custom_cnn(preset, prefix):
@@ -159,7 +149,10 @@ def _form() -> RunConfig | None:
         if image_data
         else "MLP"
     )
-    prefix = f"cnn_{version}_{name}_"
+    reset_key = f"architecture_{model_name}_{version}_{name}"
+    revision = st.session_state.get(reset_key, 0)
+    prefix = f"{reset_key}_{revision}_"
+    architecture = RunConfig() if revision else preset
     if image_data:
         st.caption(
             "10 классов · RGB 32 × 32 · 45 000 обучающих примеров"
@@ -178,7 +171,7 @@ def _form() -> RunConfig | None:
     optimizer = _choice(
         "Оптимизатор", OPTIMIZERS, preset.optimizer, key=f"optimizer_{version}_{name}"
     )
-    spec = preset.model if isinstance(preset.model, MLP) else MLP()
+    spec = architecture.model if isinstance(architecture.model, MLP) else MLP()
     devices = ["CPU", "CUDA"] if torch.cuda.is_available() else ["CPU"]
     if preset.device.upper() not in devices:
         st.warning("CUDA недоступна. Для нового запуска выбран CPU.")
@@ -201,34 +194,40 @@ def _form() -> RunConfig | None:
             )
         with st.expander("Архитектура и регуляризация"):
             if model_name == "CNN":
-                model = _custom_cnn(preset.model, prefix)
+                model = _custom_cnn(architecture.model, prefix)
             else:
-                depth = st.number_input("Скрытые слои", 1, 5, spec.depth)
-                width = st.number_input("Нейронов в слое", 8, 512, spec.width)
-                activation = _choice("Активация", ACTIVATIONS, spec.activation)
+                depth = st.number_input(
+                    "Скрытые слои", 1, 5, spec.depth, key=prefix + "depth"
+                )
+                width = st.number_input(
+                    "Нейронов в слое", 8, 512, spec.width, key=prefix + "width"
+                )
+                activation = _choice(
+                    "Активация", ACTIVATIONS, spec.activation, key=prefix + "activation"
+                )
                 model = MLP(depth=depth, width=width, activation=activation)
             dropout = st.number_input(
                 "Dropout",
                 0.0,
-                value=preset.dropout,
+                value=architecture.dropout,
                 step=0.05,
                 format="%.6f",
-                key=prefix + "dropout" if model_name == "CNN" else None,
+                key=prefix + "dropout",
             )
-            if model_name == "CNN":
-                st.form_submit_button(
-                    "Сбросить к стандартной архитектуре",
-                    on_click=_reset_cnn,
-                    args=(prefix,),
-                    width="stretch",
-                    help="Восстановить стандартные блоки CNN и Dropout 0. Остальные настройки сохранятся.",
-                )
             decay = st.number_input(
                 "Weight decay",
                 0.0,
-                value=preset.weight_decay,
+                value=architecture.weight_decay,
                 step=0.0001,
                 format="%.6f",
+                key=prefix + "weight_decay",
+            )
+            st.form_submit_button(
+                "Сбросить к стандартной архитектуре",
+                on_click=_reset_architecture,
+                args=(reset_key,),
+                width="stretch",
+                help="Восстановить стандартные слои и обнулить Dropout и Weight decay. Остальные настройки сохранятся.",
             )
         with st.expander("Данные и устройство"):
             options = {}

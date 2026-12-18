@@ -146,7 +146,7 @@ def test_custom_form(local, tmp_path):
     assert widget(ui.selectbox, "Пулинг").value == "MaxPool"
     assert not widget(ui.checkbox, "Batch Normalization").value
     assert widget(ui.number_input, "Dropout").value == 0
-    assert widget(ui.number_input, "Weight decay").value == 0.01
+    assert widget(ui.number_input, "Weight decay").value == 0.0
     assert widget(ui.number_input, "Эпохи").value == 7
     assert widget(ui.number_input, "Seed").value == 17
     widget(ui.button, "Запустить обучение").click().run()
@@ -155,6 +155,7 @@ def test_custom_form(local, tmp_path):
         e["run_id"] for e in storage.list_runs(tmp_path) if e["run_id"] != key
     )
     new = storage.load_run(tmp_path, new_key)
+    assert new.config.weight_decay == new.config.dropout == 0
     assert new.config.model == models.FIXED_CNN and new.status["parameters"] == 20490
     assert storage.load_run(tmp_path, key).config == saved.config
 
