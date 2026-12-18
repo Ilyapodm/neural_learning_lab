@@ -14,5 +14,7 @@ wheels/
 # Virtual environments
 .venv
 
-ТЗ.pfd
+ТЗ.pdf
 ТЗ.prex
+!/docs/ТЗ.pdf
+!/docs/ТЗ.prex

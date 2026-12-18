@@ -5,6 +5,16 @@
 Для знакомства без установки откройте [руководство со снимками экрана](docs/submission/Neural_Learning_Lab_ПД.pdf)
 или [пояснительную записку с тремя исследованиями](docs/submission/Neural_Learning_Lab_ПЗ.pdf).
 
+### Комплект MVP 0.1.0
+
+| Документ | Для чтения | Для редактирования |
+|---|---|---|
+| Техническое задание | [ТЗ](docs/ТЗ.pdf) | [Prelum](docs/ТЗ.prex) |
+| Пояснительная записка | [ПЗ](docs/submission/Neural_Learning_Lab_ПЗ.pdf) | [Prelum](docs/submission/Neural_Learning_Lab_ПЗ.prex) |
+| Программная документация | [ПД](docs/submission/Neural_Learning_Lab_ПД.pdf) | [Prelum](docs/submission/Neural_Learning_Lab_ПД.prex) |
+
+[Результаты проверки и версия кода](docs/acceptance.md) · [Лицензия проекта](LICENSE) · [Сторонние компоненты](NOTICE.md)
+
 ## Первый запуск на CPU
 
 Понадобятся Git и [uv](https://docs.astral.sh/uv/getting-started/installation/).
@@ -14,7 +24,9 @@
 
 - Минимум 4 ядра, 8 ГБ оперативной памяти (4 ГБ свободны), 10 ГБ на диске.
 - Целевые ОС — macOS 14+ на Apple Silicon, Windows 11 и Ubuntu 24.04 LTS на x86-64.
-  Проверена macOS 15.8.4 с Chrome и Firefox. [Статус остальных проверок](docs/acceptance.md).
+  Вручную проверена macOS 15.8.4 с Chrome и Firefox. Установка и тесты
+  прошли в CI на Ubuntu 24.04, macOS 15 и Windows Server 2025.
+  [Проверка Windows 11 остаётся открытой](docs/acceptance.md).
 - Для первого опыта хватит CPU. Скачивать изображения не нужно.
 
 ```sh
