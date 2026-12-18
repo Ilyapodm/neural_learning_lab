@@ -89,7 +89,7 @@ def test_over_limit_before_launch(tmp_path):
         default_timeout=60,
     ).run()
     ui.selectbox[0].select("CIFAR-10").run()
-    ui.selectbox[1].select("Настраиваемая CNN").run()
+    ui.selectbox[1].select("CNN").run()
     next(w for w in ui.number_input if w.label == "Свёрточные блоки").set_value(3)
     next(w for w in ui.selectbox if w.label == "Начальные каналы").select(64)
     next(w for w in ui.selectbox if w.label == "Размер ядра").select(5)
@@ -97,3 +97,11 @@ def test_over_limit_before_launch(tmp_path):
         next(w for w in ui.button if w.label == label).click().run()
         assert not ui.exception and "1 000 000" in ui.error[0].value
         assert not list(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize("dataset", [MNIST(), CIFAR10()])
+def test_standard_cnn_preserves_original_weights(dataset):
+    original = models.build(RunConfig(dataset=dataset, model=CNN()))
+    standard = models.build(RunConfig(dataset=dataset, model=models.FIXED_CNN))
+    assert repr(original) == repr(standard)
+    torch.testing.assert_close(original.state_dict(), standard.state_dict())

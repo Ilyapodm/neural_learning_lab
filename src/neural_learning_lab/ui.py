@@ -19,7 +19,6 @@ from .comparison import (
     summary_rows,
 )
 from .config import (
-    CNN,
     DATASET_TYPES,
     MLP,
     Blobs,
@@ -45,24 +44,47 @@ def _choice(label, options, current, **kwargs):
     return list(options)[values.index(selected)]
 
 
-def _custom_cnn(preset):
-    spec = preset if isinstance(preset, CustomCNN) else CustomCNN()
-    blocks = st.number_input("Свёрточные блоки", 1, 3, spec.blocks)
+def _reset_cnn(prefix):
+    spec = models.FIXED_CNN
+    st.session_state.update(
+        {
+            prefix + "blocks": spec.blocks,
+            prefix + "channels": spec.channels,
+            prefix + "kernel": spec.kernel,
+            prefix + "activation": ACTIVATIONS[spec.activation],
+            prefix + "pooling": POOLING[spec.pooling],
+            prefix + "batch_norm": spec.batch_norm,
+            prefix + "dropout": 0.0,
+        }
+    )
+
+
+def _custom_cnn(preset, prefix):
+    spec = preset if isinstance(preset, CustomCNN) else models.FIXED_CNN
+    blocks = st.number_input(
+        "Свёрточные блоки", 1, 3, spec.blocks, key=prefix + "blocks"
+    )
     widths = [8, 16, 32, 64]
     channels = st.selectbox(
         "Начальные каналы",
         widths,
         index=widths.index(spec.channels),
+        key=prefix + "channels",
         help="Каждый следующий блок удваивает число каналов.",
     )
-    kernel = st.selectbox("Размер ядра", [3, 5], index=[3, 5].index(spec.kernel))
+    kernel = st.selectbox(
+        "Размер ядра", [3, 5], index=[3, 5].index(spec.kernel), key=prefix + "kernel"
+    )
     activation = _choice(
         "Активация",
         {k: ACTIVATIONS[k] for k in ("relu", "tanh", "gelu")},
         spec.activation,
+        key=prefix + "activation",
     )
-    pooling = _choice("Пулинг", POOLING, spec.pooling)
-    batch_norm = st.checkbox("Batch Normalization", value=spec.batch_norm)
+    pooling = _choice("Пулинг", POOLING, spec.pooling, key=prefix + "pooling")
+    batch_norm = st.checkbox(
+        "Batch Normalization", value=spec.batch_norm, key=prefix + "batch_norm"
+    )
     return CustomCNN(
         blocks=blocks,
         channels=channels,
@@ -126,11 +148,18 @@ def _form() -> RunConfig | None:
             epochs=2 if image_data else 20,
             batch_size=128 if image_data else 64,
         )
+    model_options = list(dict.fromkeys(MODELS.values()))
     model_name = (
-        _choice("Модель", MODELS, preset.model.name, key=f"model_{version}_{name}")
+        st.selectbox(
+            "Модель",
+            model_options,
+            index=model_options.index(MODELS[preset.model.name]),
+            key=f"model_{version}_{name}",
+        )
         if image_data
-        else "mlp"
+        else "MLP"
     )
+    prefix = f"cnn_{version}_{name}_"
     if image_data:
         st.caption(
             "10 классов · RGB 32 × 32 · 45 000 обучающих примеров"
@@ -171,18 +200,29 @@ def _form() -> RunConfig | None:
                 format="%.4f",
             )
         with st.expander("Архитектура и регуляризация"):
-            if model_name == "cnn_v2":
-                model = _custom_cnn(preset.model)
-            elif model_name == "cnn_v1":
-                model = CNN()
+            if model_name == "CNN":
+                model = _custom_cnn(preset.model, prefix)
             else:
                 depth = st.number_input("Скрытые слои", 1, 5, spec.depth)
                 width = st.number_input("Нейронов в слое", 8, 512, spec.width)
                 activation = _choice("Активация", ACTIVATIONS, spec.activation)
                 model = MLP(depth=depth, width=width, activation=activation)
             dropout = st.number_input(
-                "Dropout", 0.0, value=preset.dropout, step=0.05, format="%.6f"
+                "Dropout",
+                0.0,
+                value=preset.dropout,
+                step=0.05,
+                format="%.6f",
+                key=prefix + "dropout" if model_name == "CNN" else None,
             )
+            if model_name == "CNN":
+                st.form_submit_button(
+                    "Сбросить к стандартной архитектуре",
+                    on_click=_reset_cnn,
+                    args=(prefix,),
+                    width="stretch",
+                    help="Восстановить стандартные блоки CNN и Dropout 0. Остальные настройки сохранятся.",
+                )
             decay = st.number_input(
                 "Weight decay",
                 0.0,
@@ -552,7 +592,7 @@ def _history(root):
     )
     model = right.selectbox(
         "Фильтр по модели",
-        ["Все модели", *MODELS.values()],
+        ["Все модели", *dict.fromkeys(MODELS.values())],
         key="filter_model",
         label_visibility="collapsed",
     )

@@ -28,7 +28,7 @@ ACTIVATIONS = {
     "gelu": "GELU",
     "leaky_relu": "LeakyReLU",
 }
-MODELS = {"mlp": "MLP", "cnn_v1": "CNN", "cnn_v2": "Настраиваемая CNN"}
+MODELS = {"mlp": "MLP", "cnn_v1": "CNN", "cnn_v2": "CNN"}
 POOLING = {"max": "MaxPool", "avg": "AvgPool"}
 VALUES = {
     **POOLING,
@@ -113,6 +113,8 @@ def grouped_differences(differences):
                 else "Нет данных"
             )
             a, b = [missing if v is None else _label(v) for v in differences[field]]
+            if field == "config.model.name" and a == b:
+                continue
             rows.append({"Параметр": label, "A": a, "B": b})
         if rows:
             yield group, rows

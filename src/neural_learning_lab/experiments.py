@@ -162,9 +162,15 @@ def _conditions(saved: storage.Run) -> dict:
     rules = sorted(
         {(e.get("gradient_l2") or {}).get("rule", "нет данных") for e in saved.epochs}
     )
+    config = saved.config.model_dump(exclude_none=True)
+    if config["model"]["name"] == "cnn_v1":
+        # В старых записях параметры стандартной CNN заданы её версией.
+        config["model"] = (
+            models.FIXED_CNN.model_dump(exclude={"name"}) | config["model"]
+        )
     return _flatten(
         {
-            "config": saved.config.model_dump(exclude_none=True),
+            "config": config,
             "data": metadata,
             "environment": environment,
             "gradient_rules": rules or None,

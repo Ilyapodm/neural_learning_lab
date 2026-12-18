@@ -90,7 +90,7 @@ def test_custom_form(local, tmp_path):
         return next(w for w in group if w.label == label)
 
     widget(ui.selectbox, "Набор данных").select("Fashion-MNIST").run()
-    widget(ui.selectbox, "Модель").select("Настраиваемая CNN").run()
+    widget(ui.selectbox, "Модель").select("CNN").run()
     widget(ui.number_input, "Свёрточные блоки").set_value(3)
     widget(ui.selectbox, "Начальные каналы").select(8)
     widget(ui.selectbox, "Размер ядра").select(5)
@@ -121,11 +121,42 @@ def test_custom_form(local, tmp_path):
     assert model.output.in_features == 32 * 3 * 3
     assert isinstance(model.pool_0, torch.nn.AvgPool2d)
     assert saved.status["parameters"] == models.parameter_count(model)
-    widget(ui.selectbox, "Модель").select("CNN").run()
+    widget(ui.selectbox, "Модель").select("MLP").run()
     widget(ui.button, "Загрузить настройки").click().run()
-    assert widget(ui.selectbox, "Модель").value == "Настраиваемая CNN"
+    assert widget(ui.selectbox, "Модель").value == "CNN"
     assert widget(ui.selectbox, "Размер ядра").value == 5
     assert widget(ui.checkbox, "Batch Normalization").value
+    assert widget(ui.selectbox, "Модель").options == ["MLP", "CNN"]
+    assert widget(ui.selectbox, "Фильтр по модели").options == [
+        "Все модели",
+        "MLP",
+        "CNN",
+    ]
+    widget(ui.number_input, "Эпохи").set_value(7)
+    widget(ui.number_input, "Weight decay").set_value(0.01)
+    widget(ui.number_input, "Seed").set_value(17)
+    widget(ui.selectbox, "Начальные каналы").select(64)
+    widget(ui.button, "Сбросить к стандартной архитектуре").click().run()
+    assert not ui.error and not ui.exception and len(storage.list_runs(tmp_path)) == 1
+    assert not ui.warning, [w.value for w in ui.warning]
+    assert widget(ui.number_input, "Свёрточные блоки").value == 2
+    assert widget(ui.selectbox, "Начальные каналы").value == 16
+    assert widget(ui.selectbox, "Размер ядра").value == 3
+    assert widget(ui.selectbox, "Активация").value == "ReLU"
+    assert widget(ui.selectbox, "Пулинг").value == "MaxPool"
+    assert not widget(ui.checkbox, "Batch Normalization").value
+    assert widget(ui.number_input, "Dropout").value == 0
+    assert widget(ui.number_input, "Weight decay").value == 0.01
+    assert widget(ui.number_input, "Эпохи").value == 7
+    assert widget(ui.number_input, "Seed").value == 17
+    widget(ui.button, "Запустить обучение").click().run()
+    assert not ui.error and not ui.exception
+    new_key = next(
+        e["run_id"] for e in storage.list_runs(tmp_path) if e["run_id"] != key
+    )
+    new = storage.load_run(tmp_path, new_key)
+    assert new.config.model == models.FIXED_CNN and new.status["parameters"] == 20490
+    assert storage.load_run(tmp_path, key).config == saved.config
 
 
 def test_compare_cnn_versions(local, tmp_path):
@@ -144,6 +175,8 @@ def test_compare_cnn_versions(local, tmp_path):
     report = experiments.compare(tmp_path, *keys)
     rows = dict(grouped_differences(report["differences"]))["Архитектура модели"]
     values = {row["Параметр"]: row["B"] for row in rows}
+    assert "Модель" not in values and "Размер ядра" not in values
+    assert report["differences"]["config.model.blocks"] == [2, 1]
     assert values["Свёрточные блоки"] == "1"
     assert values["Пулинг"] == "AvgPool"
     assert values["Batch Normalization"] == "Да"
