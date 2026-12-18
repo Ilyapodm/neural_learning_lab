@@ -101,3 +101,63 @@ uv run --locked streamlit run main.py
 | GitHub Actions | Локальные коммиты не опубликованы. После публикации проверить [матрицу CI](../.github/workflows/ci.yml) для ubuntu-24.04, windows-2025, macos-15 и записать ссылки на успешные задания. Windows Server в CI отдельно от Windows 11 |
 
 Для итогового комплекта обновить протокол по сдаваемому коммиту.
+
+## Проверка по инструкции и соответствие требованиям
+
+[Быстрый запуск](../README.md) · [ПД](submission/Neural_Learning_Lab_ПД.pdf) · [ПЗ](submission/Neural_Learning_Lab_ПЗ.pdf) · [Контракты](architecture.md) · [Опыт 1](research.md) · [Опыты 2 и 3](extended-research.md)
+
+18.12.2026 из коммита `44f9b40` развернута чистая копия (код приложения как в
+`5172ac2`). На том же Apple M1, macOS 15.8.4, четыре потока CPU, Python 3.13.11,
+Chrome 151.0.7922.72. Синхронизация по lock-файлу из кеша uv 0.9.18.
+До копирования данных прошли 109 тестов. Обе проверки Ruff успешны.
+Идентификаторы здесь относятся к изолированной проверке инструкции, история
+в поставку не входит. Для исследований с сохранёнными журналами см. ссылки выше.
+
+| Сценарий и начало ID | Эпохи | Ошибка validation | Точность | Цикл, с |
+|---|---:|---:|---:|---:|
+| А, MLP 0.001, 7eddff51 | 20 | 0,09319 | 96,00% | 1,036 |
+| А, MLP 0.01, b5552401 | 20 | 0,10035 | 96,75% | 0,471 |
+| Б, MLP 5×512, 8ca04d49 | 2 | 0,42156 | 84,97% | 5,002 |
+| Б, CNN, e519d7a3 | 2 | 0,39177 | 86,16% | 13,790 |
+
+В Chrome проверены обе пары и таблицы различий. После перезапуска сервера
+у 7eddff51 выбраны последние веса, на test получены 0,09676 и 96,75%.
+Файлы изображений скопированы из локального хранилища. Команды подготовки
+проверены на готовых данных. В отдельном процессе с заблокированным
+`socket.connect` у всех четырёх запусков совпали индексы и метрики validation
+с допуском 0,00001. У 7eddff51 максимальное отклонение логитов на первом
+пакете validation от повтора равно нулю. Время зависит от фоновой нагрузки.
+
+### Матрица требований ТЗ
+
+Пути модулей указаны относительно `src/neural_learning_lab/`. Сценарии А–Л
+раскрыты выше. Автоматические проверки находятся в [tests](../tests/).
+Для изображений тесты с подставными данными дополнены ручными испытаниями
+на полном Fashion-MNIST. Статус платформ и CUDA указан отдельно в Д и К.
+
+| Пункт | Реализация | Чем проверено |
+|---|---|---|
+| Ф-01 | Форма, обучение и история в ui.py | А, Б, test_ui.py |
+| Ф-02 | Генератор Two Moons, число точек, шум, seed в data | А, Г, test_training.py |
+| Ф-03 | Локальные изображения и классы в data/images.py | Б, test_fashion.py |
+| Ф-04 | Индексы трёх частей и стратификация в data | Е, test_training.py, test_fashion.py |
+| Ф-05 | Статистики train, деление пикселей на 255, data.json | Е, test_training.py, test_fashion.py |
+| Ф-06 | Раздельные fit и evaluate_test | Е, test_experiments.py, test_stopping.py |
+| Ф-07 | Настройки MLP и построение слоёв в config.py и models | А, И, test_architecture.py |
+| Ф-08 | Стандартная CNN 16/32, вариант с настройками в models | Б, И, test_fashion.py |
+| Ф-09 | Логиты, CrossEntropyLoss, преобразование меток в models и training.py | test_training.py, test_fashion.py, test_extensions.py |
+| Ф-10 | Единый цикл fit и evaluate в training.py | А, Б, К, test_training.py |
+| Ф-11 | RunConfig, оптимизатор и регуляризация | test_config.py, test_extensions.py, test_training.py |
+| Ф-12 | Взвешенные по числу объектов метрики каждого прохода | test_training.py, Г |
+| Ф-13 | Таймер в training.py, seconds в status.json | А, Б, [границы замера](architecture.md#разбиение-и-обучение), CUDA не проверена |
+| Ф-14 | gradient_norms в diagnostics.py, запись первого пакета | test_training.py, test_study.py |
+| Ф-15 | Кривые, граница и прогнозы в ui.py и plots.py | А, Б, test_ui.py, test_fashion.py |
+| Ф-16 | UUID, config, environment и data в experiments.py | В, Г, test_experiments.py |
+| Ф-17 | Поэпохная запись и контрольные точки в storage.py и experiments.py | В, Ж, test_stopping.py |
+| Ф-18 | Статусы, блокировка и диагностика отказов | Ж, test_experiments.py |
+| Ф-19 | Просмотр истории и восстановление на CPU | В, test_history.py, test_experiments.py |
+| Ф-20 | compare, таблица и предупреждения в comparison.py и ui.py | А, Б, З, test_history.py |
+| Ф-21 | Явный запуск, обновление после эпохи, блокировка обучения | А, Ж, test_ui.py, test_experiments.py |
+| Ф-22 | Проверка параметров и среды в config.py | Ж, test_config.py, test_ui.py |
+| Ф-23 | Файлы запуска и представления в интерфейсе | В, Е, [формат v1](architecture.md#формат-запуска-v1) |
+| Ф-24 | Замеры демонстрационных конфигураций и RSS | А, Б, И, [протокол](fashion-check.md) |

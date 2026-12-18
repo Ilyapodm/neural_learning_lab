@@ -1,5 +1,7 @@
 # Архитектура Neural Learning Lab
 
+[Установка](../README.md) · [ПД](submission/Neural_Learning_Lab_ПД.pdf) · [ПЗ](submission/Neural_Learning_Lab_ПЗ.pdf) · [Проверка](acceptance.md)
+
 ## Реализовано на этапе 0
 
 Пакет `neural_learning_lab` устанавливается из `src/`. В `config.py` описаны
