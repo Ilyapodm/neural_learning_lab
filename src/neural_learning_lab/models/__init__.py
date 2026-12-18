@@ -9,13 +9,14 @@ from torch import nn
 from ..config import MLP, RunConfig, TwoMoons
 
 
-def build(config: RunConfig) -> nn.Module:
+def build(config: RunConfig, *, seed: bool = True) -> nn.Module:
     spec = config.model
     if not isinstance(spec, MLP):
         raise NotImplementedError("Пока поддерживается только MLP.")
-    random.seed(config.seed)
-    np.random.seed(config.seed)
-    torch.manual_seed(config.seed)
+    if seed:
+        random.seed(config.seed)
+        np.random.seed(config.seed)
+        torch.manual_seed(config.seed)
     inputs, classes = (2, 2) if isinstance(config.dataset, TwoMoons) else (784, 10)
     activation = nn.ReLU if spec.activation == "relu" else nn.Tanh
     model = nn.Sequential()
