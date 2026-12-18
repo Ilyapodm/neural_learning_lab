@@ -7,12 +7,13 @@ import streamlit as st
 import torch
 from pydantic import ValidationError
 
-from . import experiments, plots, storage
+from . import experiments, models, plots, storage
 from .comparison import (
     ACTIVATIONS,
     DATASETS,
     MODELS,
     OPTIMIZERS,
+    POOLING,
     STATES,
     grouped_differences,
     summary_rows,
@@ -22,6 +23,7 @@ from .config import (
     DATASET_TYPES,
     MLP,
     Blobs,
+    CustomCNN,
     Images,
     RunConfig,
     TwoCircles,
@@ -43,6 +45,72 @@ def _choice(label, options, current, **kwargs):
     return list(options)[values.index(selected)]
 
 
+def _custom_cnn(preset):
+    spec = preset if isinstance(preset, CustomCNN) else CustomCNN()
+    blocks = st.number_input("Свёрточные блоки", 1, 3, spec.blocks)
+    widths = [8, 16, 32, 64]
+    channels = st.selectbox(
+        "Начальные каналы",
+        widths,
+        index=widths.index(spec.channels),
+        help="Каждый следующий блок удваивает число каналов.",
+    )
+    kernel = st.selectbox("Размер ядра", [3, 5], index=[3, 5].index(spec.kernel))
+    activation = _choice(
+        "Активация",
+        {k: ACTIVATIONS[k] for k in ("relu", "tanh", "gelu")},
+        spec.activation,
+    )
+    pooling = _choice("Пулинг", POOLING, spec.pooling)
+    batch_norm = st.checkbox("Batch Normalization", value=spec.batch_norm)
+    return CustomCNN(
+        blocks=blocks,
+        channels=channels,
+        kernel=kernel,
+        activation=activation,
+        pooling=pooling,
+        batch_norm=batch_norm,
+    )
+
+
+@st.dialog("Архитектура модели", width="large")
+def _preview(config: RunConfig):
+    layers = models.preview(config)
+    total = sum(layer.parameters for layer in layers)
+
+    def shape(dims):
+        return " × ".join(map(str, dims))
+
+    st.markdown(f"**{DATASETS[config.dataset.name]} · {MODELS[config.model.name]}**")
+    st.metric("Обучаемые параметры", f"{total:,}".replace(",", " "))
+    st.caption(
+        "Формы приведены для одного примера. Для изображений указаны каналы, высота и ширина."
+    )
+    nodes = [("Вход", config.input_shape)] + [
+        (layer.name, layer.shape) for layer in layers
+    ]
+    cards = "".join(
+        f'<div style="display:flex;align-items:center;gap:6px">{"→" if i else ""}'
+        f'<div style="border:1px solid #699c97;border-radius:8px;padding:6px 10px;text-align:center;'
+        f'background:{"#15968220" if i in (0, len(nodes) - 1) else "#8888880d"}">'
+        f"<strong>{name}</strong><br>{shape(dims)}</div></div>"
+        for i, (name, dims) in enumerate(nodes)
+    )
+    st.html(
+        f'<div style="display:flex;flex-wrap:wrap;gap:8px;font-size:14px">{cards}</div>'
+    )
+    rows = [
+        {
+            "Слой": f"{i}. {layer.name}",
+            "Форма выхода": shape(layer.shape),
+            "Параметры": layer.parameters,
+        }
+        for i, layer in enumerate(layers, 1)
+    ]
+    rows.append({"Слой": "Итого", "Форма выхода": "", "Параметры": total})
+    st.table(rows)
+
+
 def _form() -> RunConfig | None:
     st.subheader("Новый эксперимент")
     version = st.session_state.get("form_version", 0)
@@ -58,10 +126,10 @@ def _form() -> RunConfig | None:
             epochs=2 if image_data else 20,
             batch_size=128 if image_data else 64,
         )
-    cnn = (
-        image_data
-        and _choice("Модель", MODELS, preset.model.name, key=f"model_{version}_{name}")
-        == "cnn_v1"
+    model_name = (
+        _choice("Модель", MODELS, preset.model.name, key=f"model_{version}_{name}")
+        if image_data
+        else "mlp"
     )
     if image_data:
         st.caption(
@@ -86,7 +154,7 @@ def _form() -> RunConfig | None:
     if preset.device.upper() not in devices:
         st.warning("CUDA недоступна. Для нового запуска выбран CPU.")
     with st.form(
-        f"training_{version}_{name}_{cnn}", border=False, enter_to_submit=False
+        f"training_{version}_{name}_{model_name}", border=False, enter_to_submit=False
     ):
         left, right = st.columns(2)
         epochs = left.number_input("Эпохи", 1, 100, preset.epochs)
@@ -103,10 +171,15 @@ def _form() -> RunConfig | None:
                 format="%.4f",
             )
         with st.expander("Архитектура и регуляризация"):
-            if not cnn:
+            if model_name == "cnn_v2":
+                model = _custom_cnn(preset.model)
+            elif model_name == "cnn_v1":
+                model = CNN()
+            else:
                 depth = st.number_input("Скрытые слои", 1, 5, spec.depth)
                 width = st.number_input("Нейронов в слое", 8, 512, spec.width)
                 activation = _choice("Активация", ACTIVATIONS, spec.activation)
+                model = MLP(depth=depth, width=width, activation=activation)
             dropout = st.number_input(
                 "Dropout", 0.0, value=preset.dropout, step=0.05, format="%.6f"
             )
@@ -144,11 +217,15 @@ def _form() -> RunConfig | None:
                 devices,
                 index=int(preset.device == "cuda" and len(devices) > 1),
             )
-        if not st.form_submit_button(
-            "Запустить обучение", type="primary", width="stretch"
+        preview = st.form_submit_button("Показать архитектуру", width="stretch")
+        if (
+            not st.form_submit_button(
+                "Запустить обучение", type="primary", width="stretch"
+            )
+            and not preview
         ):
             return None
-    return RunConfig(
+    config = RunConfig(
         dataset=dataset
         if image_data
         else DATASET_TYPES[name](
@@ -157,7 +234,7 @@ def _form() -> RunConfig | None:
             noise=noise,
             preprocessing="standardize" if scale else "none",
         ),
-        model=CNN() if cnn else MLP(depth=depth, width=width, activation=activation),
+        model=model,
         epochs=epochs,
         batch_size=batch,
         learning_rate=lr,
@@ -168,6 +245,10 @@ def _form() -> RunConfig | None:
         seed=seed,
         device=device.lower(),
     )
+    if preview:
+        _preview(config)
+        return None
+    return config
 
 
 def _chart(title, rows, colors=None):

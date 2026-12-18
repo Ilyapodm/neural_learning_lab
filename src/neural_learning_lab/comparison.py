@@ -28,8 +28,10 @@ ACTIVATIONS = {
     "gelu": "GELU",
     "leaky_relu": "LeakyReLU",
 }
-MODELS = {"mlp": "MLP", "cnn_v1": "CNN"}
+MODELS = {"mlp": "MLP", "cnn_v1": "CNN", "cnn_v2": "Настраиваемая CNN"}
+POOLING = {"max": "MaxPool", "avg": "AvgPool"}
 VALUES = {
+    **POOLING,
     **DATASETS,
     **MODELS,
     **OPTIMIZERS,
@@ -52,6 +54,11 @@ GROUPS = {
     },
     "Архитектура модели": {
         "config.model.name": "Модель",
+        "config.model.blocks": "Свёрточные блоки",
+        "config.model.channels": "Начальные каналы",
+        "config.model.kernel": "Размер ядра",
+        "config.model.pooling": "Пулинг",
+        "config.model.batch_norm": "Batch Normalization",
         "config.model.depth": "Скрытые слои",
         "config.model.width": "Нейронов в слое",
         "config.model.activation": "Активация",

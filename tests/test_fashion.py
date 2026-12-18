@@ -66,7 +66,7 @@ def test_ui_cnn(local, tmp_path):
     ui.selectbox[0].select("Fashion-MNIST").run()
     ui.selectbox[1].select("CNN").run()
     assert "Скрытые слои" not in [w.label for w in ui.number_input]
-    ui.button[0].click().run()
+    next(b for b in ui.button if b.label == "Запустить обучение").click().run()
     assert not ui.exception and not ui.error
     assert len(ui.image) == 8
     assert sum(item.value.startswith("Класс ·") for item in ui.caption) == 8
@@ -76,3 +76,75 @@ def test_missing_data(tmp_path, monkeypatch):
     monkeypatch.setattr(fashion, "ROOT", tmp_path)
     with pytest.raises(ValueError, match="uv run"):
         data.prepare(RunConfig(dataset=FashionMNIST()))
+
+
+def test_custom_form(local, tmp_path):
+    from neural_learning_lab.config import CustomCNN
+
+    ui = AppTest.from_string(
+        f"from pathlib import Path\nfrom neural_learning_lab.ui import app\napp(Path({str(tmp_path)!r}))",
+        default_timeout=60,
+    ).run()
+
+    def widget(group, label):
+        return next(w for w in group if w.label == label)
+
+    widget(ui.selectbox, "Набор данных").select("Fashion-MNIST").run()
+    widget(ui.selectbox, "Модель").select("Настраиваемая CNN").run()
+    widget(ui.number_input, "Свёрточные блоки").set_value(3)
+    widget(ui.selectbox, "Начальные каналы").select(8)
+    widget(ui.selectbox, "Размер ядра").select(5)
+    widget(ui.selectbox, "Активация").select("GELU")
+    widget(ui.selectbox, "Пулинг").select("AvgPool")
+    widget(ui.checkbox, "Batch Normalization").check()
+    widget(ui.number_input, "Dropout").set_value(0.2)
+    widget(ui.button, "Показать архитектуру").click().run()
+    assert not ui.exception and not ui.error and not storage.list_runs(tmp_path)
+    assert ui.table and "BatchNorm2d" in str(ui.table[0].value)
+    widget(ui.button, "Запустить обучение").click().run()
+    assert not ui.exception and not ui.error
+    (entry,) = storage.list_runs(tmp_path)
+    key = entry["run_id"]
+    saved = storage.load_run(tmp_path, key)
+    assert saved.config.model == CustomCNN(
+        blocks=3,
+        channels=8,
+        kernel=5,
+        activation="gelu",
+        pooling="avg",
+        batch_norm=True,
+    )
+    assert saved.config.dropout == 0.2
+    assert saved.data["architecture"] == "cnn_v2"
+    model = storage.load_model(tmp_path, key)
+    assert model.norm_0.num_batches_tracked.item() > 0
+    assert model.output.in_features == 32 * 3 * 3
+    assert isinstance(model.pool_0, torch.nn.AvgPool2d)
+    assert saved.status["parameters"] == models.parameter_count(model)
+    widget(ui.selectbox, "Модель").select("CNN").run()
+    widget(ui.button, "Загрузить настройки").click().run()
+    assert widget(ui.selectbox, "Модель").value == "Настраиваемая CNN"
+    assert widget(ui.selectbox, "Размер ядра").value == 5
+    assert widget(ui.checkbox, "Batch Normalization").value
+
+
+def test_compare_cnn_versions(local, tmp_path):
+    from neural_learning_lab.comparison import grouped_differences
+    from neural_learning_lab.config import CustomCNN
+
+    keys = [
+        experiments.run(
+            RunConfig(dataset=FashionMNIST(), model=spec, epochs=1), tmp_path
+        )
+        for spec in (
+            CNN(),
+            CustomCNN(blocks=1, channels=8, batch_norm=True, pooling="avg"),
+        )
+    ]
+    report = experiments.compare(tmp_path, *keys)
+    rows = dict(grouped_differences(report["differences"]))["Архитектура модели"]
+    values = {row["Параметр"]: row["B"] for row in rows}
+    assert values["Свёрточные блоки"] == "1"
+    assert values["Пулинг"] == "AvgPool"
+    assert values["Batch Normalization"] == "Да"
+    assert not report["warnings"]

@@ -10,7 +10,7 @@ def test_interactive_run(tmp_path):
     ).run()
     assert not ui.exception and not storage.list_runs(tmp_path)
     ui.number_input[0].set_value(2)
-    ui.button[0].click().run()
+    next(b for b in ui.button if b.label == "Запустить обучение").click().run()
     assert not ui.exception and not ui.error
     (first,) = storage.list_runs(tmp_path)
     assert first["epochs"] == 2
@@ -39,6 +39,6 @@ def test_invalid_rate_does_not_train(tmp_path):
         default_timeout=60,
     ).run()
     ui.number_input[2].set_value(0.0)
-    ui.button[0].click().run()
+    next(b for b in ui.button if b.label == "Запустить обучение").click().run()
     assert not ui.exception and "learning_rate" in ui.error[0].value
     assert not storage.list_runs(tmp_path)

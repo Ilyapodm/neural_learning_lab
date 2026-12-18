@@ -80,11 +80,53 @@ class CNN(Settings):
     name: Literal["cnn_v1"] = "cnn_v1"
 
 
+class CustomCNN(Settings):
+    name: Literal["cnn_v2"] = "cnn_v2"
+    blocks: int = Field(default=2, ge=1, le=3)
+    channels: int = 16
+    kernel: int = 3
+    activation: Literal["relu", "tanh", "gelu"] = "relu"
+    pooling: Literal["max", "avg"] = "max"
+    batch_norm: bool = False
+
+    @model_validator(mode="after")
+    def check_options(self) -> Self:
+        if self.channels not in (8, 16, 32, 64):
+            raise ValueError("Начальные каналы — выберите 8, 16, 32 или 64.")
+        if self.kernel not in (3, 5):
+            raise ValueError("Размер ядра — выберите 3 или 5.")
+        return self
+
+    @property
+    def widths(self) -> tuple[int, ...]:
+        return tuple(self.channels * 2**i for i in range(self.blocks))
+
+    def validate_size(self, inputs: int, side: int) -> None:
+        count = 0
+        for width in self.widths:
+            # Свёртка сохраняет размер, pooling делит его пополам.
+            side //= 2
+            if side < 1:
+                raise ValueError(
+                    "Недостаточный размер изображения. Уменьшите число блоков."
+                )
+            count += (inputs * self.kernel**2 + 1) * width
+            if self.batch_norm:
+                count += 2 * width
+            inputs = width
+        count += (inputs * side**2 + 1) * 10
+        if count > 1_000_000:
+            raise ValueError(
+                f"CNN содержит {count} обучаемых параметров при лимите 1 000 000. "
+                "Уменьшите число каналов, размер ядра или число блоков."
+            )
+
+
 class RunConfig(Settings):
     dataset: TwoMoons | TwoCircles | Blobs | FashionMNIST | MNIST | CIFAR10 = Field(
         default_factory=TwoMoons, discriminator="name"
     )
-    model: MLP | CNN = Field(default_factory=MLP, discriminator="name")
+    model: MLP | CNN | CustomCNN = Field(default_factory=MLP, discriminator="name")
     optimizer: Literal["adam", "sgd", "adamw", "sgd_momentum"] = "adam"
     momentum: float | None = Field(default=None, gt=0, lt=1)
     learning_rate: float = Field(default=0.001, gt=0)
@@ -95,16 +137,24 @@ class RunConfig(Settings):
     weight_decay: float = Field(default=0.0, ge=0)
     device: Literal["cpu", "cuda"] = "cpu"
 
+    @property
+    def input_shape(self) -> tuple[int, ...]:
+        if isinstance(self.dataset, Synthetic):
+            return (2,)
+        return (3, 32, 32) if isinstance(self.dataset, CIFAR10) else (1, 28, 28)
+
     @model_validator(mode="after")
     def check_pair(self) -> Self:
         if (self.optimizer == "sgd_momentum") != (self.momentum is not None):
             raise ValueError(
                 "Только для SGD с Momentum укажите коэффициент строго между 0 и 1."
             )
-        if self.model.name == "cnn_v1" and isinstance(self.dataset, Synthetic):
+        if self.model.name != "mlp" and isinstance(self.dataset, Synthetic):
             raise ValueError(
                 "Для синтетических данных выберите MLP. CNN доступна для изображений."
             )
+        if isinstance(self.model, CustomCNN):
+            self.model.validate_size(*self.input_shape[:2])
         return self
 
 
