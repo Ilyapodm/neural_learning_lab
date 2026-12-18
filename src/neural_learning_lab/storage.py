@@ -7,6 +7,7 @@ import os
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from uuid import UUID
@@ -138,6 +139,10 @@ def _load(folder: Path) -> Run:
         <= env.keys()
     ):
         raise RunError("Неполное описание окружения.")
+    try:
+        datetime.fromisoformat(env["started_at"]).astimezone()
+    except (ValueError, OverflowError, OSError) as exc:
+        raise RunError("Некорректная дата запуска в environment.json.") from exc
     done = status["state"] == "completed"
     data = None
     if done or "data_hash" in status:

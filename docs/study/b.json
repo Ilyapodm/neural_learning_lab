@@ -1,0 +1,22 @@
+{
+  "dataset": {
+    "name": "two_moons",
+    "samples": 2000,
+    "noise": 0.2,
+    "preprocessing": "standardize"
+  },
+  "model": {
+    "name": "mlp",
+    "depth": 2,
+    "width": 64,
+    "activation": "relu"
+  },
+  "optimizer": "adam",
+  "learning_rate": 0.01,
+  "batch_size": 64,
+  "epochs": 20,
+  "seed": 42,
+  "dropout": 0.0,
+  "weight_decay": 0.0,
+  "device": "cpu"
+}

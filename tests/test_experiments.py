@@ -167,3 +167,47 @@ for run_id in (a,b):
     subprocess.run(
         [sys.executable, "-c", code, str(dest), first, second], check=True, timeout=120
     )
+
+
+def test_invalid_timestamp_is_isolated(tmp_path):
+    good = experiments.run(CONFIG, tmp_path)
+    damaged = experiments.run(CONFIG, tmp_path)
+    path = tmp_path / damaged / "environment.json"
+    env = json.loads(path.read_text(encoding="utf-8"))
+    storage.write_json(path, {**env, "started_at": "invalid"})
+    states = {item["run_id"]: item["state"] for item in storage.list_runs(tmp_path)}
+    assert states == {good: "completed", damaged: "damaged"}
+
+
+def test_training_never_iterates_test_split(tmp_path, monkeypatch):
+    original = experiments.data.prepare
+
+    class Forbidden:
+        def __iter__(self):
+            pytest.fail("Обучение обратилось к test")
+
+    def prepare(config):
+        bundle = original(config)
+        bundle.test = Forbidden()
+        return bundle
+
+    monkeypatch.setattr(experiments.data, "prepare", prepare)
+    key = experiments.run(CONFIG, tmp_path)
+    assert storage.load_run(tmp_path, key).test is None
+
+
+def test_nonfinite_loss_keeps_previous_epoch(tmp_path, monkeypatch):
+    original = training.evaluate
+
+    def poison_after_validation(model, loader):
+        scores = original(model, loader)
+        with torch.no_grad():
+            model.output.weight.fill_(float("nan"))
+        return scores
+
+    monkeypatch.setattr(training, "evaluate", poison_after_validation)
+    with pytest.raises(FloatingPointError, match="loss"):
+        experiments.run(CONFIG, tmp_path)
+    (entry,) = storage.list_runs(tmp_path)
+    assert entry["state"] == "failed" and entry["epochs"] == 1
+    assert not (tmp_path / entry["run_id"] / "last.pt").exists()

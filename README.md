@@ -112,3 +112,11 @@ print(report["summary"], report["differences"], report["warnings"])
 `experiments.evaluate_test(root, выбранный_id)`, передав строку с ID.
 Для переноса закройте обучение и скопируйте весь каталог запуска с его
 исходным именем в другую папку `runs/`. Локальная история исключена из Git.
+
+## Испытания и исследование
+
+- [Протокол испытаний MVP и ограничения проверки](docs/acceptance.md)
+- [Влияние скорости обучения на Two Moons](docs/research.md)
+
+Команда `uv run --locked python examples/research.py` воспроизводит два
+варианта и контрольный повтор на CPU. Она не выполняет оценку на test.
