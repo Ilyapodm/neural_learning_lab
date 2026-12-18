@@ -197,10 +197,21 @@ print(report["summary"], report["differences"], report["warnings"])
 Для переноса закройте обучение и скопируйте весь каталог запуска с его
 исходным именем в другую папку `runs/`. Локальная история исключена из Git.
 
-## Испытания и исследование
+## Испытания и исследования
 
 - [Протокол испытаний MVP и ограничения проверки](docs/acceptance.md)
 - [Влияние скорости обучения на Two Moons](docs/research.md)
+- [ReLU и Sigmoid в MLP, один и два блока CNN](docs/extended-research.md)
 
 Команда `uv run --locked python examples/research.py` воспроизводит два
 варианта и контрольный повтор на CPU. Она не выполняет оценку на test.
+
+После подготовки Fashion-MNIST запустите два дополнительных исследования
+и постройте графики по их результатам.
+
+~~~sh
+uv run --locked python examples/extended_research.py
+uv run --locked python examples/study_charts.py
+~~~
+
+В историю добавятся 12 запусков. Журналы и графики появятся в `runs/.study/`.

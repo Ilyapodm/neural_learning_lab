@@ -1,0 +1,389 @@
+[
+  {
+    "run_id": "f3ab6129-a44d-4f35-a79e-47f3e24a1ac5",
+    "config": {
+      "dataset": {
+        "preprocessing": "scale_0_1",
+        "name": "fashion_mnist"
+      },
+      "model": {
+        "name": "mlp",
+        "depth": 5,
+        "width": 512,
+        "activation": "relu"
+      },
+      "optimizer": "adam",
+      "learning_rate": 0.001,
+      "batch_size": 128,
+      "epochs": 2,
+      "seed": 42,
+      "dropout": 0.0,
+      "weight_decay": 0.0,
+      "device": "cpu"
+    },
+    "status": {
+      "state": "completed",
+      "seconds": 4.990099583001211,
+      "config_hash": "d562cab11cb0286867918f5bcbdaa09237e7c2aa45c24121b6011665d26e26b3",
+      "data_hash": "4115050e9962804c4bdf9940d06d1658a16b1d044af9650d787d93d5187d2ae5",
+      "parameters": 1457674,
+      "checkpoint_sha256": "bfd7dba52273626170a6e63cbf55a89c8cfe1a2e52c722d4b40e771097df55ee",
+      "best_sha256": "4c232ed4c247f788ba2c21db9faef05b4c03a4bbf9c8f0881c8fb37060faddc6",
+      "best_epoch": 2,
+      "last_epoch": 2,
+      "stop_reason": "epoch_limit"
+    },
+    "environment": {
+      "started_at": "2026-12-18T11:09:05.039863+00:00",
+      "python": "3.13.11",
+      "torch": "2.16.0",
+      "app": "0.1.0",
+      "os": "macOS-15.8.4-arm64-arm-64bit-Mach-O",
+      "machine": "arm64",
+      "deterministic": false,
+      "threads": 4,
+      "numpy": "2.5.4",
+      "sklearn": "1.10.0",
+      "torchvision": "0.29.2"
+    },
+    "split_hash": "3d0dc64947ef0e9ba6fabef71f76654b4f3d54fc38bc91e251788e39cda7fd22",
+    "preprocessing": {
+      "name": "scale_0_1",
+      "divisor": 255
+    },
+    "sizes": {
+      "train": 50000,
+      "validation": 10000,
+      "test": 10000
+    },
+    "epochs": [
+      {
+        "epoch": 1,
+        "train": {
+          "loss": 0.6110708067893982,
+          "accuracy": 0.7713
+        },
+        "validation": {
+          "loss": 0.4697084289073944,
+          "accuracy": 0.8338
+        },
+        "gradient_l2": {
+          "rule": "first_batch_after_backward",
+          "layers": {
+            "hidden_0": 0.01858065463602543,
+            "hidden_1": 0.014945759437978268,
+            "hidden_2": 0.01584409549832344,
+            "hidden_3": 0.019460661336779594,
+            "hidden_4": 0.03409247100353241,
+            "output": 0.07384888082742691
+          }
+        }
+      },
+      {
+        "epoch": 2,
+        "train": {
+          "loss": 0.3972848598766327,
+          "accuracy": 0.85564
+        },
+        "validation": {
+          "loss": 0.42156475710868835,
+          "accuracy": 0.8497
+        },
+        "gradient_l2": {
+          "rule": "first_batch_after_backward",
+          "layers": {
+            "hidden_0": 0.7280651330947876,
+            "hidden_1": 0.3357508182525635,
+            "hidden_2": 0.2314852625131607,
+            "hidden_3": 0.21037526428699493,
+            "hidden_4": 0.25648748874664307,
+            "output": 0.962592601776123
+          }
+        }
+      }
+    ],
+    "peak_mib": 525.1,
+    "epoch_peaks_mib": [
+      367.1,
+      311.9,
+      525.1
+    ],
+    "samples": 150
+  },
+  {
+    "run_id": "26a3b499-3c39-4bd8-837e-b0ac895daadd",
+    "config": {
+      "dataset": {
+        "preprocessing": "scale_0_1",
+        "name": "fashion_mnist"
+      },
+      "model": {
+        "name": "cnn_v2",
+        "blocks": 2,
+        "channels": 16,
+        "kernel": 3,
+        "activation": "relu",
+        "pooling": "max",
+        "batch_norm": false
+      },
+      "optimizer": "adam",
+      "learning_rate": 0.001,
+      "batch_size": 128,
+      "epochs": 2,
+      "seed": 42,
+      "dropout": 0.0,
+      "weight_decay": 0.0,
+      "device": "cpu"
+    },
+    "status": {
+      "state": "completed",
+      "seconds": 13.707658375000392,
+      "config_hash": "ec663dd014badeff9059ea330716d568672cd1b089669dc91eda88918a3bb987",
+      "data_hash": "9e5d6a10721ccf2697dcc5dfb5c6300848f3002c09a88d37a3ff9ef40a5d6593",
+      "parameters": 20490,
+      "checkpoint_sha256": "8e8dd8911a5c6a4a5767acee1b9758d056695acd28375b69cd3f8f9357ede1f0",
+      "best_sha256": "0a4b37a3613d3d77b41309c6791042b0e0f1d0156b5ec408bde18f1f579bd3aa",
+      "best_epoch": 2,
+      "last_epoch": 2,
+      "stop_reason": "epoch_limit"
+    },
+    "environment": {
+      "started_at": "2026-12-18T11:09:16.495524+00:00",
+      "python": "3.13.11",
+      "torch": "2.16.0",
+      "app": "0.1.0",
+      "os": "macOS-15.8.4-arm64-arm-64bit-Mach-O",
+      "machine": "arm64",
+      "deterministic": false,
+      "threads": 4,
+      "numpy": "2.5.4",
+      "sklearn": "1.10.0",
+      "torchvision": "0.29.2"
+    },
+    "split_hash": "3d0dc64947ef0e9ba6fabef71f76654b4f3d54fc38bc91e251788e39cda7fd22",
+    "preprocessing": {
+      "name": "scale_0_1",
+      "divisor": 255
+    },
+    "sizes": {
+      "train": 50000,
+      "validation": 10000,
+      "test": 10000
+    },
+    "epochs": [
+      {
+        "epoch": 1,
+        "train": {
+          "loss": 0.6393269721412659,
+          "accuracy": 0.77456
+        },
+        "validation": {
+          "loss": 0.4535325740814209,
+          "accuracy": 0.8386
+        },
+        "gradient_l2": {
+          "rule": "first_batch_after_backward",
+          "layers": {
+            "conv_0": 0.047656673938035965,
+            "conv_1": 0.16757944226264954,
+            "output": 0.49567797780036926
+          }
+        }
+      },
+      {
+        "epoch": 2,
+        "train": {
+          "loss": 0.3901333625984192,
+          "accuracy": 0.86076
+        },
+        "validation": {
+          "loss": 0.3917684312582016,
+          "accuracy": 0.8616
+        },
+        "gradient_l2": {
+          "rule": "first_batch_after_backward",
+          "layers": {
+            "conv_0": 0.16542948782444,
+            "conv_1": 0.25770074129104614,
+            "output": 1.5879465341567993
+          }
+        }
+      }
+    ],
+    "peak_mib": 576.3,
+    "epoch_peaks_mib": [
+      576.3,
+      363.7,
+      542.2
+    ],
+    "samples": 276
+  },
+  {
+    "run_id": "bcf949e9-976a-4a9e-8d83-39ba01c673fb",
+    "config": {
+      "dataset": {
+        "preprocessing": "scale_0_1",
+        "name": "fashion_mnist"
+      },
+      "model": {
+        "name": "cnn_v2",
+        "blocks": 2,
+        "channels": 16,
+        "kernel": 3,
+        "activation": "relu",
+        "pooling": "max",
+        "batch_norm": false
+      },
+      "optimizer": "adam",
+      "learning_rate": 0.001,
+      "batch_size": 128,
+      "epochs": 5,
+      "seed": 42,
+      "dropout": 0.0,
+      "weight_decay": 0.0,
+      "device": "cpu"
+    },
+    "status": {
+      "state": "completed",
+      "seconds": 35.92868758300028,
+      "config_hash": "e1f7df2955d809b731f853c22696b8f25fdb6200b445997cd54e68199964dbf2",
+      "data_hash": "9e5d6a10721ccf2697dcc5dfb5c6300848f3002c09a88d37a3ff9ef40a5d6593",
+      "parameters": 20490,
+      "checkpoint_sha256": "e59beff01af78ddca2c2c8b1d1ee37535edffbe9911d3a2639f4f8a559d93bef",
+      "best_sha256": "58c3202509c86aa9c9df757762645d1b01c16bc95b843e3f8bfe96050e1d0ff0",
+      "best_epoch": 5,
+      "last_epoch": 5,
+      "stop_reason": "epoch_limit"
+    },
+    "environment": {
+      "started_at": "2026-12-18T11:09:51.175570+00:00",
+      "python": "3.13.11",
+      "torch": "2.16.0",
+      "app": "0.1.0",
+      "os": "macOS-15.8.4-arm64-arm-64bit-Mach-O",
+      "machine": "arm64",
+      "deterministic": false,
+      "threads": 4,
+      "numpy": "2.5.4",
+      "sklearn": "1.10.0",
+      "torchvision": "0.29.2"
+    },
+    "split_hash": "3d0dc64947ef0e9ba6fabef71f76654b4f3d54fc38bc91e251788e39cda7fd22",
+    "preprocessing": {
+      "name": "scale_0_1",
+      "divisor": 255
+    },
+    "sizes": {
+      "train": 50000,
+      "validation": 10000,
+      "test": 10000
+    },
+    "epochs": [
+      {
+        "epoch": 1,
+        "train": {
+          "loss": 0.6393269721412659,
+          "accuracy": 0.77456
+        },
+        "validation": {
+          "loss": 0.4535325740814209,
+          "accuracy": 0.8386
+        },
+        "gradient_l2": {
+          "rule": "first_batch_after_backward",
+          "layers": {
+            "conv_0": 0.047656673938035965,
+            "conv_1": 0.16757944226264954,
+            "output": 0.49567797780036926
+          }
+        }
+      },
+      {
+        "epoch": 2,
+        "train": {
+          "loss": 0.3901333625984192,
+          "accuracy": 0.86076
+        },
+        "validation": {
+          "loss": 0.3917684312582016,
+          "accuracy": 0.8616
+        },
+        "gradient_l2": {
+          "rule": "first_batch_after_backward",
+          "layers": {
+            "conv_0": 0.16542948782444,
+            "conv_1": 0.25770074129104614,
+            "output": 1.5879465341567993
+          }
+        }
+      },
+      {
+        "epoch": 3,
+        "train": {
+          "loss": 0.3438949150943756,
+          "accuracy": 0.877
+        },
+        "validation": {
+          "loss": 0.33750085685253145,
+          "accuracy": 0.8791
+        },
+        "gradient_l2": {
+          "rule": "first_batch_after_backward",
+          "layers": {
+            "conv_0": 0.2765289843082428,
+            "conv_1": 0.43688786029815674,
+            "output": 1.9986960887908936
+          }
+        }
+      },
+      {
+        "epoch": 4,
+        "train": {
+          "loss": 0.31904707278728484,
+          "accuracy": 0.8855
+        },
+        "validation": {
+          "loss": 0.3264562818527222,
+          "accuracy": 0.8831
+        },
+        "gradient_l2": {
+          "rule": "first_batch_after_backward",
+          "layers": {
+            "conv_0": 0.2811710834503174,
+            "conv_1": 0.2603674829006195,
+            "output": 0.7887639999389648
+          }
+        }
+      },
+      {
+        "epoch": 5,
+        "train": {
+          "loss": 0.3004290322589874,
+          "accuracy": 0.89242
+        },
+        "validation": {
+          "loss": 0.3153372639656067,
+          "accuracy": 0.8858
+        },
+        "gradient_l2": {
+          "rule": "first_batch_after_backward",
+          "layers": {
+            "conv_0": 0.2648284137248993,
+            "conv_1": 0.401644766330719,
+            "output": 1.3148362636566162
+          }
+        }
+      }
+    ],
+    "peak_mib": 582.3,
+    "epoch_peaks_mib": [
+      582.3,
+      287.6,
+      284.8,
+      317.8,
+      309.3,
+      518.9
+    ],
+    "samples": 669
+  }
+]

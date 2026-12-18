@@ -1,0 +1,659 @@
+[
+  {
+    "run_id": "e40dea19-25ac-4d15-8cc8-829651617b70",
+    "config": {
+      "dataset": {
+        "preprocessing": "scale_0_1",
+        "name": "fashion_mnist"
+      },
+      "model": {
+        "name": "cnn_v2",
+        "blocks": 1,
+        "channels": 16,
+        "kernel": 3,
+        "activation": "relu",
+        "pooling": "max",
+        "batch_norm": false
+      },
+      "optimizer": "adam",
+      "learning_rate": 0.001,
+      "batch_size": 128,
+      "epochs": 3,
+      "seed": 42,
+      "dropout": 0.0,
+      "weight_decay": 0.0,
+      "device": "cpu"
+    },
+    "split_hash": "3d0dc64947ef0e9ba6fabef71f76654b4f3d54fc38bc91e251788e39cda7fd22",
+    "environment": {
+      "started_at": "2026-12-18T11:05:27.673737+00:00",
+      "python": "3.13.11",
+      "torch": "2.16.0",
+      "app": "0.1.0",
+      "os": "macOS-15.8.4-arm64-arm-64bit-Mach-O",
+      "machine": "arm64",
+      "deterministic": true,
+      "threads": 4,
+      "numpy": "2.5.4",
+      "sklearn": "1.10.0",
+      "torchvision": "0.29.2"
+    },
+    "status": {
+      "state": "completed",
+      "seconds": 8.58613245900051,
+      "config_hash": "20af399926d1cfa8f282d07f5628ff404bd6f507538be5cb01fc6d2c9cec021d",
+      "data_hash": "9e5d6a10721ccf2697dcc5dfb5c6300848f3002c09a88d37a3ff9ef40a5d6593",
+      "parameters": 31530,
+      "checkpoint_sha256": "bbd82e58f1b7a6fa25def0349fa4e1ef10996d4107d28ade9fb188e8f741955f",
+      "best_sha256": "7da83157dee7bc0b9c6c844cd89d257d06fbe8b894514f9dbe31601eb39db49f",
+      "best_epoch": 3,
+      "last_epoch": 3,
+      "stop_reason": "epoch_limit"
+    },
+    "epochs": [
+      {
+        "epoch": 1,
+        "train": {
+          "loss": 0.5880524712848664,
+          "accuracy": 0.79866
+        },
+        "validation": {
+          "loss": 0.4367974633216858,
+          "accuracy": 0.8486
+        },
+        "gradient_l2": {
+          "rule": "first_batch_after_backward",
+          "layers": {
+            "conv_0": 0.1288325935602188,
+            "output": 2.0089423656463623
+          }
+        }
+      },
+      {
+        "epoch": 2,
+        "train": {
+          "loss": 0.373697015914917,
+          "accuracy": 0.86944
+        },
+        "validation": {
+          "loss": 0.3723505516767502,
+          "accuracy": 0.8723
+        },
+        "gradient_l2": {
+          "rule": "first_batch_after_backward",
+          "layers": {
+            "conv_0": 0.5376465916633606,
+            "output": 1.0179543495178223
+          }
+        }
+      },
+      {
+        "epoch": 3,
+        "train": {
+          "loss": 0.3325004368495941,
+          "accuracy": 0.8829
+        },
+        "validation": {
+          "loss": 0.32907719390392304,
+          "accuracy": 0.8847
+        },
+        "gradient_l2": {
+          "rule": "first_batch_after_backward",
+          "layers": {
+            "conv_0": 0.4145926237106323,
+            "output": 1.5151535272598267
+          }
+        }
+      }
+    ]
+  },
+  {
+    "run_id": "c58376cd-80c4-4191-9fdd-f4366367f5c2",
+    "config": {
+      "dataset": {
+        "preprocessing": "scale_0_1",
+        "name": "fashion_mnist"
+      },
+      "model": {
+        "name": "cnn_v2",
+        "blocks": 2,
+        "channels": 16,
+        "kernel": 3,
+        "activation": "relu",
+        "pooling": "max",
+        "batch_norm": false
+      },
+      "optimizer": "adam",
+      "learning_rate": 0.001,
+      "batch_size": 128,
+      "epochs": 3,
+      "seed": 42,
+      "dropout": 0.0,
+      "weight_decay": 0.0,
+      "device": "cpu"
+    },
+    "split_hash": "3d0dc64947ef0e9ba6fabef71f76654b4f3d54fc38bc91e251788e39cda7fd22",
+    "environment": {
+      "started_at": "2026-12-18T11:05:36.450555+00:00",
+      "python": "3.13.11",
+      "torch": "2.16.0",
+      "app": "0.1.0",
+      "os": "macOS-15.8.4-arm64-arm-64bit-Mach-O",
+      "machine": "arm64",
+      "deterministic": true,
+      "threads": 4,
+      "numpy": "2.5.4",
+      "sklearn": "1.10.0",
+      "torchvision": "0.29.2"
+    },
+    "status": {
+      "state": "completed",
+      "seconds": 20.245999624999968,
+      "config_hash": "96443cb99ae2a9358e27fa9384f2ba9f13ba6bd98895242f464a221ffeff166b",
+      "data_hash": "9e5d6a10721ccf2697dcc5dfb5c6300848f3002c09a88d37a3ff9ef40a5d6593",
+      "parameters": 20490,
+      "checkpoint_sha256": "4878583fb4f55c53316c0c37dbeef03a5b325a7eef92acd04c92cf1e3ef3e60d",
+      "best_sha256": "10c73b33fb90a8e4d91413387bf998d4897f3b2010decc57a24ed2bd96a6b78b",
+      "best_epoch": 3,
+      "last_epoch": 3,
+      "stop_reason": "epoch_limit"
+    },
+    "epochs": [
+      {
+        "epoch": 1,
+        "train": {
+          "loss": 0.6393269721412659,
+          "accuracy": 0.77456
+        },
+        "validation": {
+          "loss": 0.4535325740814209,
+          "accuracy": 0.8386
+        },
+        "gradient_l2": {
+          "rule": "first_batch_after_backward",
+          "layers": {
+            "conv_0": 0.047656673938035965,
+            "conv_1": 0.16757944226264954,
+            "output": 0.49567797780036926
+          }
+        }
+      },
+      {
+        "epoch": 2,
+        "train": {
+          "loss": 0.3901333625984192,
+          "accuracy": 0.86076
+        },
+        "validation": {
+          "loss": 0.3917684312582016,
+          "accuracy": 0.8616
+        },
+        "gradient_l2": {
+          "rule": "first_batch_after_backward",
+          "layers": {
+            "conv_0": 0.16542948782444,
+            "conv_1": 0.25770074129104614,
+            "output": 1.5879465341567993
+          }
+        }
+      },
+      {
+        "epoch": 3,
+        "train": {
+          "loss": 0.3438949150943756,
+          "accuracy": 0.877
+        },
+        "validation": {
+          "loss": 0.33750085685253145,
+          "accuracy": 0.8791
+        },
+        "gradient_l2": {
+          "rule": "first_batch_after_backward",
+          "layers": {
+            "conv_0": 0.2765289843082428,
+            "conv_1": 0.43688786029815674,
+            "output": 1.9986960887908936
+          }
+        }
+      }
+    ]
+  },
+  {
+    "run_id": "ce3c4f49-d231-4031-a715-7b9b1fec2e9a",
+    "config": {
+      "dataset": {
+        "preprocessing": "scale_0_1",
+        "name": "fashion_mnist"
+      },
+      "model": {
+        "name": "cnn_v2",
+        "blocks": 2,
+        "channels": 16,
+        "kernel": 3,
+        "activation": "relu",
+        "pooling": "max",
+        "batch_norm": false
+      },
+      "optimizer": "adam",
+      "learning_rate": 0.001,
+      "batch_size": 128,
+      "epochs": 3,
+      "seed": 43,
+      "dropout": 0.0,
+      "weight_decay": 0.0,
+      "device": "cpu"
+    },
+    "split_hash": "e03ac27f8d48dc2fc709e84b6077abc16392898dfb91f787a51efb35da44071d",
+    "environment": {
+      "started_at": "2026-12-18T11:05:56.770743+00:00",
+      "python": "3.13.11",
+      "torch": "2.16.0",
+      "app": "0.1.0",
+      "os": "macOS-15.8.4-arm64-arm-64bit-Mach-O",
+      "machine": "arm64",
+      "deterministic": true,
+      "threads": 4,
+      "numpy": "2.5.4",
+      "sklearn": "1.10.0",
+      "torchvision": "0.29.2"
+    },
+    "status": {
+      "state": "completed",
+      "seconds": 20.051458624999213,
+      "config_hash": "d1b29efa5dfcc4ab71921323e3fb0a1c2bc28158b2232e2ceef3f3316e4b7b89",
+      "data_hash": "02730686d973fb49efde2c778c652c665ae05ae91fbe7b46b0b28c1c27963669",
+      "parameters": 20490,
+      "checkpoint_sha256": "610d3d92d1781a28ed6fd5340370fa9e5a33ae5db717af578af5c19ec71ac604",
+      "best_sha256": "6658e903edddefb841a45e1ea20f05201dacc19c270f66c91991fb656d8ad6f8",
+      "best_epoch": 3,
+      "last_epoch": 3,
+      "stop_reason": "epoch_limit"
+    },
+    "epochs": [
+      {
+        "epoch": 1,
+        "train": {
+          "loss": 0.6483886043548583,
+          "accuracy": 0.77212
+        },
+        "validation": {
+          "loss": 0.4471091794013977,
+          "accuracy": 0.8378
+        },
+        "gradient_l2": {
+          "rule": "first_batch_after_backward",
+          "layers": {
+            "conv_0": 0.052497658878564835,
+            "conv_1": 0.2831210196018219,
+            "output": 0.745335042476654
+          }
+        }
+      },
+      {
+        "epoch": 2,
+        "train": {
+          "loss": 0.41059423667907713,
+          "accuracy": 0.8557
+        },
+        "validation": {
+          "loss": 0.37977458753585813,
+          "accuracy": 0.8653
+        },
+        "gradient_l2": {
+          "rule": "first_batch_after_backward",
+          "layers": {
+            "conv_0": 0.7120886445045471,
+            "conv_1": 0.7220075726509094,
+            "output": 2.36106276512146
+          }
+        }
+      },
+      {
+        "epoch": 3,
+        "train": {
+          "loss": 0.3618240947151184,
+          "accuracy": 0.87298
+        },
+        "validation": {
+          "loss": 0.34517197070121763,
+          "accuracy": 0.877
+        },
+        "gradient_l2": {
+          "rule": "first_batch_after_backward",
+          "layers": {
+            "conv_0": 0.22008536756038666,
+            "conv_1": 0.4448891282081604,
+            "output": 2.0372722148895264
+          }
+        }
+      }
+    ]
+  },
+  {
+    "run_id": "88cdb607-db1e-47a8-83c8-72defd983d47",
+    "config": {
+      "dataset": {
+        "preprocessing": "scale_0_1",
+        "name": "fashion_mnist"
+      },
+      "model": {
+        "name": "cnn_v2",
+        "blocks": 1,
+        "channels": 16,
+        "kernel": 3,
+        "activation": "relu",
+        "pooling": "max",
+        "batch_norm": false
+      },
+      "optimizer": "adam",
+      "learning_rate": 0.001,
+      "batch_size": 128,
+      "epochs": 3,
+      "seed": 43,
+      "dropout": 0.0,
+      "weight_decay": 0.0,
+      "device": "cpu"
+    },
+    "split_hash": "e03ac27f8d48dc2fc709e84b6077abc16392898dfb91f787a51efb35da44071d",
+    "environment": {
+      "started_at": "2026-12-18T11:06:16.889352+00:00",
+      "python": "3.13.11",
+      "torch": "2.16.0",
+      "app": "0.1.0",
+      "os": "macOS-15.8.4-arm64-arm-64bit-Mach-O",
+      "machine": "arm64",
+      "deterministic": true,
+      "threads": 4,
+      "numpy": "2.5.4",
+      "sklearn": "1.10.0",
+      "torchvision": "0.29.2"
+    },
+    "status": {
+      "state": "completed",
+      "seconds": 8.523269332999917,
+      "config_hash": "e983ea39aa00ea59d237ee08ed299bc1f582010a5566313653f5e8a0dcf3b8f9",
+      "data_hash": "02730686d973fb49efde2c778c652c665ae05ae91fbe7b46b0b28c1c27963669",
+      "parameters": 31530,
+      "checkpoint_sha256": "335664833a6b79cdb7daf0beaa300473baf5bbe23d2b97f007678f60a1ff7a64",
+      "best_sha256": "0c9f76fd6961f6072eca2aa2648d5ebda5d4c7f1518c4f664ffb229608eff388",
+      "best_epoch": 3,
+      "last_epoch": 3,
+      "stop_reason": "epoch_limit"
+    },
+    "epochs": [
+      {
+        "epoch": 1,
+        "train": {
+          "loss": 0.5919773486995697,
+          "accuracy": 0.79988
+        },
+        "validation": {
+          "loss": 0.43388402552604677,
+          "accuracy": 0.8469
+        },
+        "gradient_l2": {
+          "rule": "first_batch_after_backward",
+          "layers": {
+            "conv_0": 0.09890249371528625,
+            "output": 2.169877529144287
+          }
+        }
+      },
+      {
+        "epoch": 2,
+        "train": {
+          "loss": 0.3988624136924744,
+          "accuracy": 0.86088
+        },
+        "validation": {
+          "loss": 0.3953179108142853,
+          "accuracy": 0.8612
+        },
+        "gradient_l2": {
+          "rule": "first_batch_after_backward",
+          "layers": {
+            "conv_0": 0.9065228700637817,
+            "output": 2.1548280715942383
+          }
+        }
+      },
+      {
+        "epoch": 3,
+        "train": {
+          "loss": 0.36474606793403624,
+          "accuracy": 0.873
+        },
+        "validation": {
+          "loss": 0.3550094346046448,
+          "accuracy": 0.8753
+        },
+        "gradient_l2": {
+          "rule": "first_batch_after_backward",
+          "layers": {
+            "conv_0": 0.3829606771469116,
+            "output": 1.4134798049926758
+          }
+        }
+      }
+    ]
+  },
+  {
+    "run_id": "18066d46-feba-406e-b7bf-025d69a1883d",
+    "config": {
+      "dataset": {
+        "preprocessing": "scale_0_1",
+        "name": "fashion_mnist"
+      },
+      "model": {
+        "name": "cnn_v2",
+        "blocks": 1,
+        "channels": 16,
+        "kernel": 3,
+        "activation": "relu",
+        "pooling": "max",
+        "batch_norm": false
+      },
+      "optimizer": "adam",
+      "learning_rate": 0.001,
+      "batch_size": 128,
+      "epochs": 3,
+      "seed": 44,
+      "dropout": 0.0,
+      "weight_decay": 0.0,
+      "device": "cpu"
+    },
+    "split_hash": "ff46ef990320344c0e1e7909080ea38a928d2147ecdefc65c76ac7bdfefe18e8",
+    "environment": {
+      "started_at": "2026-12-18T11:06:25.492132+00:00",
+      "python": "3.13.11",
+      "torch": "2.16.0",
+      "app": "0.1.0",
+      "os": "macOS-15.8.4-arm64-arm-64bit-Mach-O",
+      "machine": "arm64",
+      "deterministic": true,
+      "threads": 4,
+      "numpy": "2.5.4",
+      "sklearn": "1.10.0",
+      "torchvision": "0.29.2"
+    },
+    "status": {
+      "state": "completed",
+      "seconds": 8.896019833000537,
+      "config_hash": "d4d7f457b1e984542bf09b9240d253d9c22b268eb38d8b4ffe652de7154a72cc",
+      "data_hash": "b31a3a019ee08a6ef914007924ec9785f9995fef46722afdaf1ee8cb9db457be",
+      "parameters": 31530,
+      "checkpoint_sha256": "08f8be73b5d2eb3f1975293d41ebc0f8d26c0d398454c719910b7bdd8a8bb512",
+      "best_sha256": "711950ae101f76e776365359fe5250aba72c7bb3dd528801be63b63ae6758f88",
+      "best_epoch": 3,
+      "last_epoch": 3,
+      "stop_reason": "epoch_limit"
+    },
+    "epochs": [
+      {
+        "epoch": 1,
+        "train": {
+          "loss": 0.5820366770553589,
+          "accuracy": 0.80428
+        },
+        "validation": {
+          "loss": 0.40947188105583193,
+          "accuracy": 0.8577
+        },
+        "gradient_l2": {
+          "rule": "first_batch_after_backward",
+          "layers": {
+            "conv_0": 0.08323394507169724,
+            "output": 1.4960130453109741
+          }
+        }
+      },
+      {
+        "epoch": 2,
+        "train": {
+          "loss": 0.38489180006027224,
+          "accuracy": 0.86746
+        },
+        "validation": {
+          "loss": 0.36066236205101015,
+          "accuracy": 0.8733
+        },
+        "gradient_l2": {
+          "rule": "first_batch_after_backward",
+          "layers": {
+            "conv_0": 0.4311992824077606,
+            "output": 1.0217726230621338
+          }
+        }
+      },
+      {
+        "epoch": 3,
+        "train": {
+          "loss": 0.3508879994392395,
+          "accuracy": 0.8789
+        },
+        "validation": {
+          "loss": 0.34896587777137755,
+          "accuracy": 0.8761
+        },
+        "gradient_l2": {
+          "rule": "first_batch_after_backward",
+          "layers": {
+            "conv_0": 0.3522179126739502,
+            "output": 0.8182579874992371
+          }
+        }
+      }
+    ]
+  },
+  {
+    "run_id": "919d8852-af8d-40d6-9f37-bc11a067b234",
+    "config": {
+      "dataset": {
+        "preprocessing": "scale_0_1",
+        "name": "fashion_mnist"
+      },
+      "model": {
+        "name": "cnn_v2",
+        "blocks": 2,
+        "channels": 16,
+        "kernel": 3,
+        "activation": "relu",
+        "pooling": "max",
+        "batch_norm": false
+      },
+      "optimizer": "adam",
+      "learning_rate": 0.001,
+      "batch_size": 128,
+      "epochs": 3,
+      "seed": 44,
+      "dropout": 0.0,
+      "weight_decay": 0.0,
+      "device": "cpu"
+    },
+    "split_hash": "ff46ef990320344c0e1e7909080ea38a928d2147ecdefc65c76ac7bdfefe18e8",
+    "environment": {
+      "started_at": "2026-12-18T11:06:34.431148+00:00",
+      "python": "3.13.11",
+      "torch": "2.16.0",
+      "app": "0.1.0",
+      "os": "macOS-15.8.4-arm64-arm-64bit-Mach-O",
+      "machine": "arm64",
+      "deterministic": true,
+      "threads": 4,
+      "numpy": "2.5.4",
+      "sklearn": "1.10.0",
+      "torchvision": "0.29.2"
+    },
+    "status": {
+      "state": "completed",
+      "seconds": 22.868921999999657,
+      "config_hash": "99a86e7be8770758d603aea280cf174c8515ccaed0e686a3604a20259492d5ea",
+      "data_hash": "b31a3a019ee08a6ef914007924ec9785f9995fef46722afdaf1ee8cb9db457be",
+      "parameters": 20490,
+      "checkpoint_sha256": "ccf5a3e813d8e552d61911c5518b83533eb9680ddfffecd5f0e4197bb376d0e0",
+      "best_sha256": "54eb30f4cad43004c91021e66184ee9695837d63f258373c9080a5a97513d7bf",
+      "best_epoch": 3,
+      "last_epoch": 3,
+      "stop_reason": "epoch_limit"
+    },
+    "epochs": [
+      {
+        "epoch": 1,
+        "train": {
+          "loss": 0.6420938277053833,
+          "accuracy": 0.77576
+        },
+        "validation": {
+          "loss": 0.4467720688819885,
+          "accuracy": 0.8388
+        },
+        "gradient_l2": {
+          "rule": "first_batch_after_backward",
+          "layers": {
+            "conv_0": 0.04417935013771057,
+            "conv_1": 0.1342017948627472,
+            "output": 0.5330857038497925
+          }
+        }
+      },
+      {
+        "epoch": 2,
+        "train": {
+          "loss": 0.4062031768226623,
+          "accuracy": 0.8562
+        },
+        "validation": {
+          "loss": 0.36877718458175657,
+          "accuracy": 0.8705
+        },
+        "gradient_l2": {
+          "rule": "first_batch_after_backward",
+          "layers": {
+            "conv_0": 0.4326832592487335,
+            "conv_1": 0.33131033182144165,
+            "output": 1.887437343597412
+          }
+        }
+      },
+      {
+        "epoch": 3,
+        "train": {
+          "loss": 0.3573095276832581,
+          "accuracy": 0.87308
+        },
+        "validation": {
+          "loss": 0.3399364903688431,
+          "accuracy": 0.8768
+        },
+        "gradient_l2": {
+          "rule": "first_batch_after_backward",
+          "layers": {
+            "conv_0": 0.46559134125709534,
+            "conv_1": 0.31619104743003845,
+            "output": 1.3188748359680176
+          }
+        }
+      }
+    ]
+  }
+]
