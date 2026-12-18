@@ -8,55 +8,101 @@ import torch
 from pydantic import ValidationError
 
 from . import experiments, plots, storage
+from .comparison import DATASETS, MODELS, STATES, grouped_differences, summary_rows
 from .config import CNN, MLP, FashionMNIST, RunConfig, TwoMoons, config_errors
 
-STATES = {
-    "completed": "Завершён",
-    "running": "Выполняется",
-    "interrupted": "Прерван",
-    "failed": "Ошибка",
-    "damaged": "Повреждён",
-}
 COLORS = ["#086B62", "#B95016", "#3859B0", "#944A95"]
+
+
+def _load_settings(config):
+    # Меняем ключи формы, чтобы сбросить и ещё не отправленные правки.
+    st.session_state["preset"] = config
+    st.session_state["form_version"] = st.session_state.get("form_version", 0) + 1
 
 
 def _form() -> RunConfig | None:
     st.subheader("Новый эксперимент")
+    version = st.session_state.get("form_version", 0)
+    preset = st.session_state.get("preset", RunConfig())
     fashion = (
-        st.selectbox("Набор данных", ["Two Moons", "Fashion-MNIST"]) == "Fashion-MNIST"
+        st.selectbox(
+            "Набор данных",
+            list(DATASETS.values()),
+            index=int(isinstance(preset.dataset, FashionMNIST)),
+            key=f"dataset_{version}",
+        )
+        == "Fashion-MNIST"
     )
-    cnn = fashion and st.selectbox("Модель", ["MLP", "CNN"]) == "CNN"
+    cnn = (
+        fashion
+        and st.selectbox(
+            "Модель",
+            list(MODELS.values()),
+            index=int(isinstance(preset.model, CNN)),
+            key=f"model_{version}",
+        )
+        == "CNN"
+    )
     if fashion:
         st.caption("10 классов · 28 × 28 · 50 000 обучающих примеров")
     else:
         st.caption("MLP · 2 класса")
-    with st.form(f"training_{fashion}_{cnn}", border=False, enter_to_submit=False):
-        left, right = st.columns(2)
-        epochs = left.number_input("Эпохи", 1, 100, 2 if fashion else 20)
-        batch = right.number_input("Размер пакета", 1, 128, 128 if fashion else 64)
-        lr = st.number_input(
-            "Скорость обучения", value=0.001, step=0.001, format="%.6f"
+    if fashion != isinstance(preset.dataset, FashionMNIST):
+        preset = (
+            RunConfig(dataset=FashionMNIST(), epochs=2, batch_size=128)
+            if fashion
+            else RunConfig()
         )
-        optimizer = st.selectbox("Оптимизатор", ["Adam", "SGD"])
+    spec = preset.model if isinstance(preset.model, MLP) else MLP()
+    devices = ["CPU", "CUDA"] if torch.cuda.is_available() else ["CPU"]
+    if preset.device.upper() not in devices:
+        st.warning("CUDA недоступна. Для нового запуска выбран CPU.")
+    with st.form(
+        f"training_{version}_{fashion}_{cnn}", border=False, enter_to_submit=False
+    ):
+        left, right = st.columns(2)
+        epochs = left.number_input("Эпохи", 1, 100, preset.epochs)
+        batch = right.number_input("Размер пакета", 1, 128, preset.batch_size)
+        lr = st.number_input(
+            "Скорость обучения", value=preset.learning_rate, step=0.001, format="%.6f"
+        )
+        optimizer = st.selectbox(
+            "Оптимизатор", ["Adam", "SGD"], index=int(preset.optimizer == "sgd")
+        )
         with st.expander("Архитектура и регуляризация"):
             if not cnn:
-                depth = st.number_input("Скрытые слои", 1, 5, 2)
-                width = st.number_input("Нейронов в слое", 8, 512, 64)
-                activation = st.selectbox("Активация", ["ReLU", "Tanh"])
+                depth = st.number_input("Скрытые слои", 1, 5, spec.depth)
+                width = st.number_input("Нейронов в слое", 8, 512, spec.width)
+                activation = st.selectbox(
+                    "Активация", ["ReLU", "Tanh"], index=int(spec.activation == "tanh")
+                )
             dropout = st.number_input(
-                "Dropout", 0.0, 0.999999, 0.0, step=0.05, format="%.6f"
+                "Dropout", 0.0, value=preset.dropout, step=0.05, format="%.6f"
             )
             decay = st.number_input(
-                "Weight decay", 0.0, value=0.0, step=0.0001, format="%.6f"
+                "Weight decay",
+                0.0,
+                value=preset.weight_decay,
+                step=0.0001,
+                format="%.6f",
             )
         with st.expander("Данные и устройство"):
             if not fashion:
-                samples = st.number_input("Количество точек", 100, 10000, 2000)
-                noise = st.number_input("Шум", 0.0, value=0.2, step=0.05)
-                scale = st.checkbox("Стандартизация по train", value=True)
-            seed = st.number_input("Seed", 0, 4294967295, 42)
+                samples = st.number_input(
+                    "Количество точек", 100, 10000, preset.dataset.samples
+                )
+                noise = st.number_input(
+                    "Шум", 0.0, value=preset.dataset.noise, step=0.05
+                )
+                scale = st.checkbox(
+                    "Стандартизация по train",
+                    value=preset.dataset.preprocessing == "standardize",
+                )
+            seed = st.number_input("Seed", 0, 4294967295, preset.seed)
             device = st.selectbox(
-                "Устройство", ["CPU", "CUDA"] if torch.cuda.is_available() else ["CPU"]
+                "Устройство",
+                devices,
+                index=int(preset.device == "cuda" and len(devices) > 1),
             )
         if not st.form_submit_button(
             "Запустить обучение", type="primary", width="stretch"
@@ -188,6 +234,8 @@ def _train(root, config):
             _gradients(history)
 
     run_id = experiments.run(config, root, update)
+    st.session_state["filter_data"] = "Все наборы"
+    st.session_state["filter_model"] = "Все модели"
     st.session_state["selection"] = run_id
     st.session_state["compare_mode"] = False
     st.rerun()
@@ -223,12 +271,54 @@ def _predictions(root, saved):
     st.caption("Фон — прогноз модели. Точки — истинные классы валидационной выборки.")
 
 
+def _manage(root, saved):
+    key = saved.run_id
+    if saved.annotation_error:
+        st.warning(saved.annotation_error)
+    if saved.annotation.note:
+        st.text(saved.annotation.note)
+    left, right = st.columns(2)
+    left.button(
+        "Загрузить настройки",
+        on_click=_load_settings,
+        args=(saved.config,),
+        help="Заполнить форму слева без обучения",
+        width="stretch",
+    )
+    if right.button(
+        "Повторить обучение",
+        help="Сразу обучить заново с теми же параметрами",
+        width="stretch",
+    ):
+        st.session_state["repeat_config"] = saved.config
+        st.rerun()
+    if saved.status["state"] == "running":
+        return
+    with st.expander("Название, заметка и удаление"):
+        with st.form(f"edit_{key}", border=False):
+            title = st.text_input(
+                "Название эксперимента", saved.annotation.title, max_chars=100
+            )
+            note = st.text_area("Заметка", saved.annotation.note, max_chars=2000)
+            if st.form_submit_button("Сохранить изменения"):
+                storage.annotate(root, key, title, note)
+                st.rerun()
+        if st.checkbox(
+            f"Подтверждаю удаление запуска {key[:8]} из истории", key=f"confirm_{key}"
+        ):
+            st.caption(
+                "Папка со всеми результатами и весами переместится в runs/.trash/."
+            )
+            if st.button("Удалить запуск", key=f"delete_{key}"):
+                storage.trash_run(root, key)
+                st.rerun()
+
+
 def _result(root, saved):
     status = saved.status
     config = saved.config
-    st.markdown(
-        f"**{config.dataset.name.replace('fashion_mnist', 'Fashion-MNIST').replace('two_moons', 'Two Moons')} · {config.model.name.upper()}**"
-    )
+    st.markdown(f"**{DATASETS[config.dataset.name]} · {MODELS[config.model.name]}**")
+    _manage(root, saved)
     st.caption(
         f"{STATES[status['state']]} · {len(saved.epochs)} из {config.epochs} эпох · {config.optimizer.upper()} · шаг {config.learning_rate:g} · seed {config.seed}"
     )
@@ -260,11 +350,6 @@ def _result(root, saved):
         st.json(saved.environment)
         if saved.data:
             st.json({k: v for k, v in saved.data.items() if k != "indices"})
-    if st.button(
-        "Повторить обучение", help="Создать новый запуск с теми же параметрами"
-    ):
-        st.session_state["repeat_config"] = config
-        st.rerun()
     if status["state"] == "completed":
         st.divider()
         st.subheader("Итоговая оценка")
@@ -285,63 +370,92 @@ def _comparison(root, a, b):
     report = experiments.compare(root, a, b)
     for message in report["warnings"]:
         st.warning(message)
-    rows = []
-    for label, item in zip(("A", "B"), report["summary"], strict=True):
-        val = item["validation"]
-        rows.append(
-            {
-                "Запуск": label,
-                "Статус": STATES[item["state"]],
-                "Эпохи": item["epochs"],
-                "Параметры": item["parameters"],
-                "Время, с": round(item["seconds"], 3),
-                "Ошибка (val)": f"{val['loss']:.4f}" if val else "нет данных",
-                "Точность (val)": f"{val['accuracy']:.2%}" if val else "нет данных",
-                "Точность (test)": f"{item['test']['accuracy']:.2%}"
-                if item["test"]
-                else "нет данных",
-            }
-        )
-    st.table(rows)
-    st.markdown("**Различия условий**")
+    st.table(
+        summary_rows(report["summary"], comparable=not report["warnings"]),
+        hide_index=True,
+    )
+    st.caption(
+        "Разница — B минус A. Изменение точности дано в процентных пунктах. В скобках — изменение относительно A. Прочерк означает отсутствие данных."
+    )
+    st.subheader("Различия условий")
     if report["differences"]:
-        st.table(
-            [
-                {
-                    "Параметр": key,
-                    "A": str(x) if x is not None else "нет данных",
-                    "B": str(y) if y is not None else "нет данных",
-                }
-                for key, (x, y) in report["differences"].items()
-            ]
-        )
+        groups = list(grouped_differences(report["differences"]))
+        if not groups:
+            st.caption("Различаются только технические сведения.")
+        for group, rows in groups:
+            st.markdown(f"**{group}**")
+            st.table(rows, hide_index=True)
+        with st.expander("Технические подробности"):
+            st.json(report["differences"])
     else:
         st.caption("Условия совпадают.")
     _metrics(dict(zip(("A · ", "B · "), report["series"], strict=True)))
     for col, label, key in zip(st.columns(2), ("A", "B"), (a, b), strict=True):
         with col:
             saved = storage.load_run(root, key)
-            st.subheader(f"{label} · {saved.config.model.name.upper()} · {key[:8]}")
+            st.subheader(f"{label} · {MODELS[saved.config.model.name]} · {key[:8]}")
             _gradients(saved.epochs)
             if saved.status["state"] == "completed":
                 _predictions(root, saved)
 
 
+def _swap_runs():
+    state = st.session_state
+    state["selection"], state["second"] = state["second"], state["selection"]
+
+
 def _history(root):
     entries = storage.list_runs(root)
-    labels = {}
+    valid = []
     for entry in entries:
-        key = entry["run_id"]
         if entry["state"] == "damaged":
             st.warning(entry["error"])
-            continue
-        date = datetime.fromisoformat(entry["started_at"]).astimezone()
-        labels[key] = f"{date:%d.%m.%Y %H:%M:%S} · {key[:8]} · {STATES[entry['state']]}"
-    if not labels:
+        else:
+            valid.append(entry)
+    if not valid:
         st.info(
             "История пуста. Настройте эксперимент в боковой панели и нажмите «Запустить обучение»."
         )
         return
+    left, right = st.columns(2)
+    dataset = left.selectbox(
+        "Фильтр по данным",
+        ["Все наборы", *DATASETS.values()],
+        key="filter_data",
+        label_visibility="collapsed",
+    )
+    model = right.selectbox(
+        "Фильтр по модели",
+        ["Все модели", *MODELS.values()],
+        key="filter_model",
+        label_visibility="collapsed",
+    )
+    labels = {}
+    for entry in valid:
+        data_name = DATASETS[entry["dataset"]]
+        model_name = MODELS[entry["model"]]
+        if dataset not in ("Все наборы", data_name) or model not in (
+            "Все модели",
+            model_name,
+        ):
+            continue
+        key = entry["run_id"]
+        date = datetime.fromisoformat(entry["started_at"]).astimezone()
+        title = " · ".join(filter(None, (entry["title"], data_name, model_name)))
+        score = entry["accuracy"]
+        info = (
+            f"{score:.2%}"
+            if score is not None and entry["state"] == "completed"
+            else STATES[entry["state"]]
+        )
+        labels[key] = f"{title} · {info} · {date:%d.%m.%Y %H:%M} · {key[:8]}"
+    if not labels:
+        st.info(
+            "Для выбранных фильтров нет запусков. Измените набор данных или модель."
+        )
+        return
+    if len(labels) < 2:
+        st.session_state["compare_mode"] = False
     comparing = st.toggle(
         "Сравнить два запуска", key="compare_mode", disabled=len(labels) < 2
     )
@@ -355,9 +469,13 @@ def _history(root):
         key="selection",
     )
     if comparing and len(labels) > 1:
+        options = [k for k in labels if k != first]
+        if st.session_state.get("second") not in options:
+            st.session_state["second"] = options[0]
         second = right.selectbox(
-            "Запуск B", [k for k in labels if k != first], format_func=labels.get
+            "Запуск B", options, format_func=labels.get, key="second"
         )
+        st.button("Поменять A и B местами", on_click=_swap_runs)
         _comparison(root, first, second)
     else:
         _result(root, storage.load_run(root, first))

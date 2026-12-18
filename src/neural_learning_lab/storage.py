@@ -24,6 +24,11 @@ class RunError(ValueError):
     """Ошибка чтения или записи отдельного эксперимента."""
 
 
+class Annotation(Settings):
+    title: str = Field(default="", max_length=100)
+    note: str = Field(default="", max_length=2000)
+
+
 class Scores(Settings):
     loss: float = Field(ge=0)
     accuracy: float = Field(ge=0, le=1)
@@ -50,6 +55,8 @@ class Run:
     data: dict | None
     epochs: list[dict]
     test: dict | None
+    annotation: Annotation
+    annotation_error: str | None = None
 
 
 @contextmanager
@@ -173,7 +180,16 @@ def _load(folder: Path) -> Run:
             or test["checkpoint_sha256"] != status["checkpoint_sha256"]
         ):
             raise RunError("Итоговая оценка относится к другому checkpoint.")
-    return Run(folder.name, config, status, env, data, epochs, test)
+    annotation = Annotation()
+    warning = None
+    if (folder / "annotation.json").exists():
+        try:
+            annotation = Annotation.model_validate(_read(folder / "annotation.json"))
+        except ValueError:
+            warning = "Не удалось прочитать название и заметку. Сохраните их заново."
+    return Run(
+        folder.name, config, status, env, data, epochs, test, annotation, warning
+    )
 
 
 def load_run(root: Path, run_id: str) -> Run:
@@ -207,6 +223,12 @@ def list_runs(root: Path) -> list[dict]:
                     **run.status,
                     "started_at": run.environment["started_at"],
                     "epochs": len(run.epochs),
+                    "dataset": run.config.dataset.name,
+                    "model": run.config.model.name,
+                    "title": run.annotation.title,
+                    "accuracy": run.epochs[-1]["validation"]["accuracy"]
+                    if run.epochs
+                    else None,
                 }
             )
         except RunError as exc:
@@ -230,3 +252,32 @@ def load_model(root: Path, run_id: str) -> torch.nn.Module:
         return model.eval()
     except Exception as exc:
         raise RunError(f"Не удалось восстановить веса запуска {run_id}.") from exc
+
+
+@contextmanager
+def _editable(root: Path, run_id: str) -> Iterator[Path]:
+    try:
+        with FileLock(root / ".training.lock", timeout=0):
+            run = load_run(root, run_id)
+            folder = root / run_id
+            if folder.is_symlink() or run.status["state"] == "running":
+                raise RunError("Нельзя изменить этот запуск.")
+            yield folder
+    except Timeout as exc:
+        raise RunError("Дождитесь завершения обучения.") from exc
+
+
+def annotate(root: Path, run_id: str, title: str, note: str) -> None:
+    annotation = Annotation(title=title.strip(), note=note.strip())
+    with _editable(root, run_id) as folder:
+        write_json(folder / "annotation.json", annotation.model_dump())
+
+
+def trash_run(root: Path, run_id: str) -> None:
+    """Скрыть запуск из истории с возможностью ручного восстановления."""
+    with _editable(root, run_id) as folder:
+        trash = root / ".trash"
+        trash.mkdir(exist_ok=True)
+        if trash.is_symlink() or (trash / run_id).exists():
+            raise RunError("Проверьте каталог корзины. Запуск оставлен в истории.")
+        folder.rename(trash / run_id)
