@@ -1,6 +1,6 @@
-def main():
-    print("Hello from neural-learning-lab!")
+from pathlib import Path
 
+from neural_learning_lab.ui import app
 
 if __name__ == "__main__":
-    main()
+    app(Path("runs"))
